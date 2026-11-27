@@ -309,8 +309,8 @@ assignment is what schedules the update.`;
         <p>For primitives, or when position is identity enough, omit the key. A keyless block updates rows in place by index, appends as it grows, and trims as it shrinks.</p>
         <CodeBlock code={keylessSource} lang="wizz" title="Tags.wizz" />
         <div class="grid-2">
-          <div class="mini-card"><h3>Every {"{#each}"} must…</h3><p>sit inside a native element, have exactly one native root element per row, and iterate a reactive <code>let</code> to update (a <code>const</code> renders once).</p></div>
-          <div class="mini-card"><h3>Row bodies may not contain…</h3><p>imported components (<code>WIZZ-G004</code>) or nested {"{#if}"}/{"{#each}"} blocks (<code>WIZZ-G005</code>). Precompute per-row classes and labels in the script.</p></div>
+          <div class="mini-card"><h3>Every {"{#each}"} must…</h3><p>sit inside a native element, have exactly one root per row (a native element, or a component from 1.27.0), and iterate a reactive <code>let</code> to update (a <code>const</code> renders once).</p></div>
+          <div class="mini-card"><h3>Row bodies may not contain…</h3><p>nested {"{#if}"}/{"{#each}"} blocks (<code>WIZZ-G005</code>). Precompute per-row classes and labels in the script, or move the row into a <a href="/docs/components#row-components">row component</a>, whose own template can branch. Before 1.27.0, components in rows also failed (<code>WIZZ-G004</code>).</p></div>
         </div>
         <Callout kind="note" title="Inline arrow vs. factory call on rows" body={"An each item's on: expression is evaluated once when the row is created. Write on:click={() => removeTodo(todo.id)} rather than on:click={makeHandler(todo)} so the handler reads the latest item value on click. Before 1.22.0, on: inside {#each} failed with WIZZ-G006; delegate from the parent container on older compilers."} />
 
