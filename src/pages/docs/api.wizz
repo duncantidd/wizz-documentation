@@ -136,8 +136,8 @@
 {/if}`;
 
   const eachParams = [
-    { name: "items", type: "reactive let", desc: "The collection. A const renders once at mount; a let updates on reassignment." },
-    { name: "item", type: "identifier", desc: "Name for the current element inside the body, in scope for text, attributes, and on: handlers." },
+    { name: "items", type: "reactive let or member path", desc: "The collection. A const renders once at mount; a let updates on reassignment. From 1.28.0 it may be a dotted member path (store.items, or group.tags inside a row), re-rendered when its root name is assigned. Indexing and calls (items[0], items.filter(f)) are WIZZ-P002." },
+    { name: "item", type: "identifier", desc: "Name for the current element inside the body, in scope for text, attributes, on: handlers, props, and nested block tests and collections." },
     { name: "(key)", type: "expression?", desc: "Optional unique key. Keyed blocks retain and move nodes by key; keyless blocks reconcile by index. Duplicate keys throw." }
   ];
   const eachExample = `<ul class="users">{#each users as user (user.id)}<li class={user.rowClass}><span>{user.name}</span><button on:click={() => remove(user.id)}>×</button></li>{/each}</ul>`;
@@ -264,7 +264,7 @@ const { source, sourceMap } = compileServer(componentSource, {
   const versionsExample = `const { VERSIONS } = require("./src/compiler");
 
 VERSIONS;
-// { compiler: "1.27.0", syntax: "1.7.0", output: "1.14.0" }  (frozen)`;
+// { compiler: "1.28.0", syntax: "1.8.0", output: "1.15.0" }  (frozen)`;
 
   const noParams = [];
 
@@ -332,7 +332,7 @@ export default async function handler(request) {
   const generateCodes = [
     ["G001", "Template has no root element"], ["G002", "{#each} outside a native element"],
     ["G003", "{#each} body must have one root element"], ["G004", "Retired in 1.27.0 (was: component inside {#each})"],
-    ["G005", "Unsupported node inside {#each} (nested blocks)"], ["G006", "Retired in 1.22.0 (was: on: directive inside {#each})"],
+    ["G005", "Retired in 1.28.0 (was: nested {#if}/{#each} in an {#each} body)"], ["G006", "Retired in 1.22.0 (was: on: directive inside {#each})"],
     ["G007", "Invalid prop attribute name"], ["G008", "Children on a component tag"],
     ["G009", "Component missing its id (internal pipeline guard)"], ["G010", "Component tag outside a native element"],
     ["G011", "on: directive on a component tag"], ["G012", "Event directive missing handler"],
@@ -368,7 +368,7 @@ export default async function handler(request) {
     <main id="main" class="doc-main glass" on:pointermove={trackSheen}>
       <article class="prose">
         <header>
-          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.27.0 · syntax 1.7.0 · output 1.14.0</p>
+          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.28.0 · syntax 1.8.0 · output 1.15.0</p>
           <h1 class="rise" style="--i: 1">API Reference</h1>
           <p class="lead rise" style="--i: 2">The complete public surface: what a component script can call, what a template can express, what every compiled module exports, and the compiler, router, and server entry points behind them.</p>
         </header>
@@ -385,7 +385,7 @@ export default async function handler(request) {
         <ApiEntry anchor="on-directive" name="on:event" kind="directive" origin="native elements" signature={'<element on:event={handler}>'} summary="Attaches a native listener with addEventListener. Client-only; removed automatically when its row, branch, or component is destroyed. Allowed inside {#each} bodies with the item in scope (1.22.0+). Not allowed on component tags (WIZZ-G011) — pass a callback prop instead." params={onParams} returns="" example={onExample} exampleTitle="directives" />
         <ApiEntry anchor="bind-directive" name="bind:value / bind:checked" kind="directive" origin="form elements" signature={'<input bind:value={name}>'} summary={"Two-way binding with a top-level let (1.23.0+): sugar for value={name} plus an on:input (on:change for select and checkboxes) handler that assigns name. Server-renders the value, hydrates, and writes persist() state through. Not on component tags or inside {#each} bodies, and props cannot be bound (WIZZ-P062 to WIZZ-P064)."} params={bindParams} returns="" example={bindExample} exampleLang="wizz" exampleTitle="FoodForm.wizz" />
         <ApiEntry anchor="if-block" name="{#if} … {:else} … {/if}" kind="block" origin="template" signature="{#if condition} … {:else} … {/if}" summary="Renders the matching branch and swaps branches in place when a reactive dependency of condition changes (1.22.0+), releasing the old branch's listeners, lists, and child components. A condition with no reactive dependencies renders once at mount." params={ifParams} returns="" example={ifExample} exampleTitle="branch" />
-        <ApiEntry anchor="each-block" name="{#each} … {/each}" kind="block" origin="template" signature="{#each items as item (key)} <row /> {/each}" summary="Renders one root per item, inside a native parent: a native element, or an imported component (1.27.0+), which gets one instance per row, destroyed with its item and kept with its state when a keyed item moves. Elements inside the body may use on: directives with item in scope (1.22.0+). Bodies may not contain nested blocks (WIZZ-G005)." params={eachParams} returns="" example={eachExample} exampleTitle="list" />
+        <ApiEntry anchor="each-block" name="{#each} … {/each}" kind="block" origin="template" signature="{#each items as item (key)} <row /> {/each}" summary="Renders one root per item, inside a native parent: a native element, or an imported component (1.27.0+), which gets one instance per row, destroyed with its item and kept with its state when a keyed item moves. Elements inside the body may use on: directives with item in scope (1.22.0+). From 1.28.0, {#if} and {#each} blocks nest at any depth inside the row's root element (a block cannot be the root, WIZZ-G003), each row owns and releases its nested blocks, and the collection may be a member path such as store.items. Rows and their nested blocks update when the collection is assigned." params={eachParams} returns="" example={eachExample} exampleTitle="list" />
         <ApiEntry anchor="wizz-head" name="<wizz:head>" kind="block" origin="component root" signature="<wizz:head> <title/> <meta/> <link/> </wizz:head>" summary="Per-component document metadata. Server-rendered into the head and adopted on hydration; client mounts prepend tagged nodes and destroy() releases them. Multiple titles resolve last-in-tree-wins." params={headParams} returns="" example={headExample} exampleTitle="head" />
         <ApiEntry anchor="wizz-style" name="<wizz:style>" kind="block" origin="component root" signature="<wizz:style> /* raw CSS */ </wizz:style>" summary="Component-scoped CSS. Delivered once per document in dev, adopted on hydration, refcounted on client mounts, and extracted to dist/wizz.css by wizz build, whose modules then carry no CSS. Expressions are never interpolated into CSS." params={styleParams} returns="" example={styleExample} exampleTitle="styles" />
 
