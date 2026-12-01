@@ -49,6 +49,7 @@
     ["Components", "Props with export let", "/docs/components#props", "setProps parent child"],
     ["Components", "Composition & imports", "/docs/components#composition", "nested components children"],
     ["Components", "Slots", "/docs/components#slots", "wizz:slot children layout fallback"],
+    ["Components", "Component roots", "/docs/components#component-roots", "root component layout page"],
     ["Components", "Scoped styles", "/docs/components#styles", "wizz:style data-wizz-s css"],
     ["Components", "Document head", "/docs/components#head", "wizz:head title meta"],
     ["Components", "Lifecycle hooks", "/docs/components#lifecycle", "onMount onDestroy"],
@@ -273,7 +274,7 @@
     <a class="brand" href="/" aria-label="Wizz.js home">
       <span class="mark" aria-hidden="true">W</span>
       <span class="word">Wizz<span class="dot">.js</span></span>
-      <span class="ver">1.29</span>
+      <span class="ver">1.30</span>
     </a>
     <ul class="links">{#each links as link (link.id)}<li><a class={link.linkClass} href={link.href} aria-current={link.current}>{link.label}</a></li>{/each}</ul>
     <div class="actions">

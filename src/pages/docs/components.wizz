@@ -16,6 +16,7 @@
     { id: "composition", label: "Composition & imports" },
     { id: "row-components", label: "Row components in {#each}", depth: 3 },
     { id: "slots", label: "Slots", depth: 3 },
+    { id: "component-roots", label: "Component roots", depth: 3 },
     { id: "styles", label: "Scoped styles" },
     { id: "head", label: "Document head" },
     { id: "lifecycle", label: "Lifecycle & DOM rendering" },
@@ -203,6 +204,20 @@
   </Layout>
 </div>`;
 
+  const rootPageSource = `<script>
+  ${"import"} Layout from "./Layout.wizz";
+
+  let count = 0;
+  function bump() {
+    count += 1;
+  }
+<\/script>
+
+<Layout title={"Clicked " + count}>
+  <p>Clicked {count} times</p>
+  <button on:click={bump}>Click</button>
+</Layout>`;
+
   const styleSource = `<main>
   <Card />
   <h2>Page heading</h2>
@@ -322,11 +337,12 @@ handle.destroy();                     // call exactly once`;
         <Callout kind="tip" title="Derive in the parent or in the handler" body="A child's script runs once, at mount. A let computed from a prop at the top level will not recompute when that prop changes — bind the prop directly, or have the parent pass the derived value." />
 
         <h2 id="composition" class="reveal">Composition & imports</h2>
-        <p>Import components with a <strong>default import</strong> of a relative <code>.wizz</code> path and render them as tags inside a native element: self-closing, or wrapping content for the child's slot (1.29.0+). The build rewrites the import to the compiled <code>.js</code> path.</p>
+        <p>Import components with a <strong>default import</strong> of a relative <code>.wizz</code> path and render them as tags inside a native element, as an <code>{"{#each}"}</code> row, or as the template root (1.30.0+): self-closing, or wrapping content for the child's slot (1.29.0+). The build rewrites the import to the compiled <code>.js</code> path.</p>
         <ul>
           <li><strong>Content between the tags fills the child's <code>{"<wizz:slot>"}</code></strong> (1.29.0+) — see <a href="#slots">Slots</a>. Before 1.29.0, children on a component tag were <code>WIZZ-G008</code>.</li>
           <li><strong>No <code>on:</code> directives on component tags</strong> — pass a callback prop instead.</li>
           <li><strong>Components work inside {"{#each}"}</strong> (1.27.0+), as the row's root or inside it — see below.</li>
+          <li><strong>A component can be the template root</strong> (1.30.0+) — see <a href="#component-roots">Component roots</a>. Before 1.30.0 that was <code>WIZZ-G010</code>.</li>
           <li>Destroying a parent destroys every imported child.</li>
         </ul>
         <CodeBlock code={callbackSource} lang="wizz" title="Toolbar.wizz" />
@@ -357,6 +373,18 @@ handle.destroy();                     // call exactly once`;
           <li><strong>Server rendering and hydration.</strong> Slot content renders on the server inside the child's markup and hydrates in place. A mismatch inside it remounts only that child, inside its own root.</li>
         </ul>
         <Callout kind="note" title="One default slot" body={"A component has one slot. Named slots and slot props (handing the child's state back to the content) are not supported: a second <wizz:slot> is WIZZ-P065, attributes on it are WIZZ-P066, and a slot outside every element or inside an {#each} body is WIZZ-P067. Content passed to a child with no <wizz:slot> is not rendered. To hand a child more than one region, pass the extra pieces as props or split the child into components the parent composes."} />
+
+        <h3 id="component-roots" class="reveal">Component roots</h3>
+        <p>From 1.30.0 a component's root may be another component. A page that is all layout passes its content straight to the layout, with no wrapper element:</p>
+        <CodeBlock code={rootPageSource} lang="wizz" title="Home.wizz" />
+        <p>The child's root element is the page's root, and the page owns no element of its own. That works everywhere a component does: as a route, nested in another component, in an <code>{"{#if}"}</code> branch, as an <code>{"{#each}"}</code> row, and in chains (a page whose root is a layout whose root is a shell). Each root contract follows from it:</p>
+        <ul>
+          <li><strong>Mounting.</strong> <code>mountComponent(target, props, anchor)</code> places the child's root where its own would go, synchronously, so a parent, a keyed row, and the router all find it at the anchor.</li>
+          <li><strong><code>destroy()</code>.</strong> Destroys the child, which removes the root. An adopted root stays in place for the parent that owns it, as for any adopted child.</li>
+          <li><strong>Hydration.</strong> The delivered root element goes to the child, which verifies it. A mismatch inside the child remounts it inside that same root element, so the root never changes identity and every parent reference to it (a keyed row, a branch) stays valid.</li>
+          <li><strong>Server rendering.</strong> The page's server module renders the child in its place; the child's state is the page's slice under <code>__wizz.components</code>.</li>
+        </ul>
+        <Callout kind="note" title="Scoped styles stay per component" body={"A <wizz:style> in a component whose root is a component tag styles the content it passes (that markup is its own), never the child's root element, which carries the child's scope. Style the root from the child, or through classes and custom properties the child reads. Event directives and bindings on a root tag fail like on any component tag (WIZZ-G011, WIZZ-P062)."} />
 
         <h2 id="styles" class="reveal">Scoped styles</h2>
         <p>Every element a component renders carries a generated <code>data-wizz-s</code> attribute, and each selector's terminal element gains it — so two components can both style <code>h2</code> without colliding. <code>@keyframes</code> names are suffixed the same way. Global resets and tokens stay in <code>App.css</code>.</p>
@@ -390,7 +418,6 @@ handle.destroy();                     // call exactly once`;
               <tr><td>One <code>{"<wizz:slot>"}</code> per component, without attributes</td><td>Pass extra regions as props</td><td><code>WIZZ-P065</code> / <code>P066</code></td></tr>
               <tr><td><code>{"<wizz:slot>"}</code> inside an element, not in an {"{#each}"} body</td><td>Move the slot into the root element, outside the list</td><td><code>WIZZ-P067</code></td></tr>
               <tr><td>No <code>on:</code> on component tags</td><td>Pass a callback prop</td><td><code>WIZZ-G011</code></td></tr>
-              <tr><td>Component tags inside a native element</td><td>Wrap the tag</td><td><code>WIZZ-G010</code></td></tr>
               <tr><td>Props are read-only</td><td>Copy into a local <code>let</code></td><td><code>WIZZ-G015</code></td></tr>
               <tr><td>No indexing, <code>==</code>, <code>??</code>, <code>?.</code>, or arrow functions in <code>{"{...}"}</code></td><td>Compute in the script, or call a script function</td><td><code>WIZZ-P033</code></td></tr>
               <tr><td>No <code>++</code>/<code>--</code> or code-from-string sinks in <code>{"{...}"}</code></td><td>Mutate in a handler</td><td><code>WIZZ-P056</code> / <code>P060</code></td></tr>

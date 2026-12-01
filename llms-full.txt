@@ -2,7 +2,7 @@
 
 > Wizz.js is a zero-dependency, full-stack JavaScript framework. Single-file `.wizz` components compile ahead of time to plain DOM creation/update code and statically scoped CSS. Pages server-render by default and hydrate in the browser, with no Virtual DOM, no npm runtime packages, and built-in server API routes.
 
-Versions covered: compiler 1.29.1, syntax 1.9.0, output 1.16.0 (`wizz --version`).
+Versions covered: compiler 1.30.0, syntax 1.10.0, output 1.17.0 (`wizz --version`).
 Human-readable docs: /docs/getting-started. Index: /llms.txt. Source: https://github.com/duncantidd/wizz.js
 
 Wizz.js is NOT React, Vue, or Svelte. Its template grammar is deliberately tiny and statically analyzable, and the compiler rejects most idioms from other frameworks with a stable diagnostic code. When in doubt, compute it in `<script>` and reference the result by name.
@@ -28,7 +28,7 @@ my-app/
 └── src/
     ├── App.wizz               # Landing page → /
     ├── pages/Home.wizz        # Routed page → /home
-    ├── components/Card.wizz   # Imported component
+    ├── components/Card.wizz   # Imported component (also Counter, Layout, TodoItem)
     └── server/api/health.js   # Server handler → /api/health
 ```
 
@@ -204,7 +204,7 @@ The child declares props with `export let`; the parent passes them as attributes
 ```
 
 - Default imports of a relative `.wizz` path only, each on its own line (WIZZ-G016).
-- Render component tags inside a native element (WIZZ-G010), self-closing or wrapping slot content.
+- Render component tags inside a native element, as an `{#each}` row, or as the template root (1.30.0+; before that WIZZ-G010), self-closing or wrapping slot content.
 - Slots (1.29.0+): content between `<Card>` and `</Card>` renders where Card places `<wizz:slot />`. See below. Before 1.29.0 this was WIZZ-G008.
 - No `on:` directives on component tags (WIZZ-G011). Pass a callback prop.
 - Components work inside `{#each}` from 1.27.0 (before that, WIZZ-G004). See section 9.
@@ -255,6 +255,31 @@ The child places `<wizz:slot />` where the content between its tags renders. `La
 - A child may forward its own slot: `<Panel><wizz:slot /></Panel>`.
 - One default slot per component. No named slots and no slot props: a second `<wizz:slot>` is WIZZ-P065, attributes on it WIZZ-P066, and a slot outside every element (including inside a root-level `{#if}`) or inside an `{#each}` body is WIZZ-P067. Content passed to a child without a `<wizz:slot>` is not rendered.
 - Slot content server-renders inside the child's markup and hydrates in place; a mismatch inside it remounts only that child.
+
+### Component roots (1.30.0+)
+
+A component tag may be the template root. The child's root element becomes the component's root, and the component owns no element of its own:
+
+```wizz
+<script>
+  import Layout from "./Layout.wizz";
+
+  let count = 0;
+  function bump() {
+    count += 1;
+  }
+</script>
+
+<Layout title={"Clicked " + count}>
+  <p>Clicked {count} times</p>
+  <button on:click={bump}>Click</button>
+</Layout>
+```
+
+- Works as a route, nested, in an `{#if}` branch, as an `{#each}` row, and in chains (layout → shell). A root component may forward its own slot: `<Layout><wizz:slot /></Layout>`.
+- Mounting places the child's root at the component's anchor; `destroy()` destroys the child, which removes the root. Hydration hands the delivered root to the child; a mismatch remounts the child inside that same root element.
+- Scoped styles stay per component: the component's `<wizz:style>` styles the content it passes, never the child's root element.
+- Still exactly one root per template. `on:` and `bind:` on a root tag fail as on any component tag (WIZZ-G011, WIZZ-P062).
 
 ---
 
@@ -610,7 +635,7 @@ Secrets go in a gitignored `.env.server` at the project root (`KEY=VALUE` lines)
 
 Pages server-render by default. The server calls the page's `renderComponent()`, puts the HTML in `#app`, places an `application/wizz-state` script beside it, and the router hydrates instead of re-rendering. On any hydration mismatch it warns once and remounts cleanly.
 
-Server-renderable: static markup, text and attribute expressions, props, the initially taken `{#if}` branch, `{#each}` lists, including `{#if}`/`{#each}` blocks nested in rows (1.28.0+: the taken branch and the inner rows), and imported components, including row components in `{#each}` (1.27.0+) and content passed to a child's `<wizz:slot>` (1.29.0+; recursively, if each child is renderable). Event handlers and lifecycle hooks are client-only. Author scripts run on the server, so reading browser globals at the top level of a script breaks SSR: use `onMount`.
+Server-renderable: static markup, text and attribute expressions, props, the initially taken `{#if}` branch, `{#each}` lists, including `{#if}`/`{#each}` blocks nested in rows (1.28.0+: the taken branch and the inner rows), and imported components, including row components in `{#each}` (1.27.0+) content passed to a child's `<wizz:slot>` (1.29.0+), and a component tag at the template root (1.30.0+; recursively, if each child is renderable). Event handlers and lifecycle hooks are client-only. Author scripts run on the server, so reading browser globals at the top level of a script breaks SSR: use `onMount`.
 
 Fixed in 1.28.0: a formatted list (`<ul>`, newline, `{#each}`...`{/each}`, newline, `</ul>`) that was empty at render time failed hydration and fell back to a client render, as did consecutive empty lists between text; and a nested list reusing its row's item name (`{#each item.cells as item}`) threw during server rendering. On an older compiler, keep whitespace off at least one side of a list that can be empty.
 
@@ -680,14 +705,14 @@ Most common:
 | WIZZ-G006 | Retired in 1.22.0 (was: `on:` inside `{#each}`) | Supported in 1.22.0+; upgrade or delegate from the container |
 | WIZZ-G008 | Retired in 1.29.0 (was: children on a component tag) | Supported in 1.29.0+ through `<wizz:slot>`; upgrade, or pass props |
 | WIZZ-P065 / P066 / P067 | Second `<wizz:slot>` / attributes on it / slot outside every element or inside `{#each}` (1.29.0+) | One slot, no attributes, inside the root element and outside lists |
-| WIZZ-G010 | Component tag outside a native element | Wrap the tag |
+| WIZZ-G010 | Retired in 1.30.0 (was: component tag outside a native element, including at the template root) | Supported in 1.30.0+; upgrade, or wrap the tag |
 | WIZZ-G011 | `on:` on a component tag | Pass a callback prop |
 | WIZZ-G015 | Assignment to a prop | Copy into a local `let` |
 | WIZZ-G016 | Imports not on their own lines | One import per line |
 
 Parse stage (WIZZ-P): P001 tokenizer error · P002 malformed `{#each}` · P003 unexpected `{/each}` · P004 unexpected `{/if}` · P005 unexpected `{:else}` · P006 disallowed child in `<title>` · P007 disallowed element in `<wizz:head>` · P008 element in `<wizz:style>` · P009 attributes on `<wizz:head>` · P010 nested `<wizz:head>` · P011 attributes on `<wizz:style>` · P012 nested `<wizz:style>` · P013 duplicate `<wizz:head>` · P014 duplicate `<wizz:style>` · P015 block directive in `<wizz:head>` · P016 expression directly in `<wizz:head>` · P017 expression in `<wizz:style>` · P018 mismatched closing tag · P019 only title/meta/link in head · P020 plain `<style>` · P021 closing tag on void element · P022 unclosed tag · P023 unexpected closing tag · P024 unsupported token · P025 unclosed string in expression · P026 unexpected character in expression · P027 unparseable expression start · P028 expected `)` · P029 expected property after `.` · P030 unexpected expression token · P031 missing `{#if}` condition · P032 dynamic attribute missing expression · P033 template expression error · P034 invalid prop name · P035 reserved prop prefix `__wizz` · P036 `export let` without a name · P037 `export` not at top level · P038 one prop per `export let` · P039 invalid prop declaration · P040 duplicate prop · P041 prop missing value · P042 prop missing semicolon · P043 unsupported export syntax · P044 `persist()` on a prop · P045 `persist()` on a const · P046 `persist()` not top level · P047 statements trailing a `persist()` declaration · P048 `persist()` missing arguments · P049 `persist()` extra arguments · P050 `persist()` key not a string literal · P051 nested `persist()` · P052 unparseable `persist()` call · P053 expression depth budget exceeded · P054 template depth budget exceeded · P055 interpolation inside a quoted attribute value (1.22.1+) · P056 `++`/`--` in an expression · P057 number or string literal a module cannot load · P058 conditional missing `:` · P059 calling something other than a name or method · P060 code-from-string sink in an expression that calls · P061 reserved word as a name · P062 unsupported binding · P063 invalid binding target · P064 conflicting binding (P056–P064: 1.23.0+) · P065 second `<wizz:slot>` · P066 attributes on `<wizz:slot>` · P067 `<wizz:slot>` outside every element or inside `{#each}` (P065–P067: 1.29.0+).
 
-Generate stage (WIZZ-G): G001 no root element · G002 `{#each}` outside native element · G003 `{#each}` body needs one root · G004 retired in 1.27.0 (was: component in `{#each}`) · G005 retired in 1.28.0 (was: nested `{#if}`/`{#each}` in an `{#each}` body) · G006 retired in 1.22.0 (was: `on:` in `{#each}`) · G007 invalid prop attribute name · G008 retired in 1.29.0 (was: children on component tag) · G009 component missing id (internal) · G010 component tag outside native element · G011 `on:` on component tag · G012 event directive missing handler · G013 invalid event directive · G014 disallowed child in `<title>` · G015 assignment to a prop · G016 imports must be on their own lines · G017 reserved reactive name · G018 server build: unsupported node · G019 server build: unsupported head node · G020 server build: component not server-renderable · G021 void element with children · G022 hydration: unsupported node · G023 hydration: unsupported node in `{#each}` · G024 `persist()` rewrite drift (internal) · G025 reserved top-level, prop, or import name · G026 warning: reactive name assigned where no update is scheduled (1.23.0+) · G027 warning: array changed in place with no assignment afterwards (1.26.0+).
+Generate stage (WIZZ-G): G001 no root element · G002 `{#each}` outside native element · G003 `{#each}` body needs one root · G004 retired in 1.27.0 (was: component in `{#each}`) · G005 retired in 1.28.0 (was: nested `{#if}`/`{#each}` in an `{#each}` body) · G006 retired in 1.22.0 (was: `on:` in `{#each}`) · G007 invalid prop attribute name · G008 retired in 1.29.0 (was: children on component tag) · G009 component missing id (internal) · G010 retired in 1.30.0 (was: component tag outside native element) · G011 `on:` on component tag · G012 event directive missing handler · G013 invalid event directive · G014 disallowed child in `<title>` · G015 assignment to a prop · G016 imports must be on their own lines · G017 reserved reactive name · G018 server build: unsupported node · G019 server build: unsupported head node · G020 server build: component not server-renderable · G021 void element with children · G022 hydration: unsupported node · G023 hydration: unsupported node in `{#each}` · G024 `persist()` rewrite drift (internal) · G025 reserved top-level, prop, or import name · G026 warning: reactive name assigned where no update is scheduled (1.23.0+) · G027 warning: array changed in place with no assignment afterwards (1.26.0+).
 
 ---
 

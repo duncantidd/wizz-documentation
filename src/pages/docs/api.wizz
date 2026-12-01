@@ -278,7 +278,7 @@ const { source, sourceMap } = compileServer(componentSource, {
   const versionsExample = `const { VERSIONS } = require("./src/compiler");
 
 VERSIONS;
-// { compiler: "1.29.1", syntax: "1.9.0", output: "1.16.0" }  (frozen)`;
+// { compiler: "1.30.0", syntax: "1.10.0", output: "1.17.0" }  (frozen)`;
 
   const noParams = [];
 
@@ -350,7 +350,7 @@ export default async function handler(request) {
     ["G003", "{#each} body must have one root element"], ["G004", "Retired in 1.27.0 (was: component inside {#each})"],
     ["G005", "Retired in 1.28.0 (was: nested {#if}/{#each} in an {#each} body)"], ["G006", "Retired in 1.22.0 (was: on: directive inside {#each})"],
     ["G007", "Invalid prop attribute name"], ["G008", "Retired in 1.29.0 (was: children on a component tag)"],
-    ["G009", "Component missing its id (internal pipeline guard)"], ["G010", "Component tag outside a native element"],
+    ["G009", "Component missing its id (internal pipeline guard)"], ["G010", "Retired in 1.30.0 (was: component tag outside a native element, including at the template root)"],
     ["G011", "on: directive on a component tag"], ["G012", "Event directive missing handler"],
     ["G013", "Invalid event directive"], ["G014", "Disallowed child inside <title>"],
     ["G015", "Assignment to a prop"], ["G016", "Imports must each be on their own line"],
@@ -384,7 +384,7 @@ export default async function handler(request) {
     <main id="main" class="doc-main glass" on:pointermove={trackSheen}>
       <article class="prose">
         <header>
-          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.29.1 · syntax 1.9.0 · output 1.16.0</p>
+          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.30.0 · syntax 1.10.0 · output 1.17.0</p>
           <h1 class="rise" style="--i: 1">API Reference</h1>
           <p class="lead rise" style="--i: 2">The complete public surface: what a component script can call, what a template can express, what every compiled module exports, and the compiler, router, and server entry points behind them.</p>
         </header>
