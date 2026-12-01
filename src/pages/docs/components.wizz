@@ -15,6 +15,7 @@
     { id: "props-demo", label: "Live: props in action", depth: 3 },
     { id: "composition", label: "Composition & imports" },
     { id: "row-components", label: "Row components in {#each}", depth: 3 },
+    { id: "slots", label: "Slots", depth: 3 },
     { id: "styles", label: "Scoped styles" },
     { id: "head", label: "Document head" },
     { id: "lifecycle", label: "Lifecycle & DOM rendering" },
@@ -173,6 +174,35 @@
   <button on:click={drop}>Remove</button>
 </li>`;
 
+  const layoutSource = `<script>
+  export let title = "";
+<\/script>
+
+<div class="layout">
+  <header><h1>{title}</h1></header>
+  <main>
+    <wizz:slot>
+      <p>Nothing here yet.</p>
+    </wizz:slot>
+  </main>
+</div>`;
+
+  const slotPageSource = `<script>
+  ${"import"} Layout from "./Layout.wizz";
+
+  let count = 0;
+  function bump() {
+    count += 1;
+  }
+<\/script>
+
+<div>
+  <Layout title="Home">
+    <p>Clicked {count} times</p>
+    <button on:click={bump}>Click</button>
+  </Layout>
+</div>`;
+
   const styleSource = `<main>
   <Card />
   <h2>Page heading</h2>
@@ -292,9 +322,9 @@ handle.destroy();                     // call exactly once`;
         <Callout kind="tip" title="Derive in the parent or in the handler" body="A child's script runs once, at mount. A let computed from a prop at the top level will not recompute when that prop changes — bind the prop directly, or have the parent pass the derived value." />
 
         <h2 id="composition" class="reveal">Composition & imports</h2>
-        <p>Import components with a <strong>default import</strong> of a relative <code>.wizz</code> path and render them as <strong>self-closing tags inside a native element</strong>. The build rewrites the import to the compiled <code>.js</code> path.</p>
+        <p>Import components with a <strong>default import</strong> of a relative <code>.wizz</code> path and render them as tags inside a native element: self-closing, or wrapping content for the child's slot (1.29.0+). The build rewrites the import to the compiled <code>.js</code> path.</p>
         <ul>
-          <li><strong>No children or slots</strong> — pass content through props, or compose with native elements around the tag.</li>
+          <li><strong>Content between the tags fills the child's <code>{"<wizz:slot>"}</code></strong> (1.29.0+) — see <a href="#slots">Slots</a>. Before 1.29.0, children on a component tag were <code>WIZZ-G008</code>.</li>
           <li><strong>No <code>on:</code> directives on component tags</strong> — pass a callback prop instead.</li>
           <li><strong>Components work inside {"{#each}"}</strong> (1.27.0+), as the row's root or inside it — see below.</li>
           <li>Destroying a parent destroys every imported child.</li>
@@ -314,6 +344,19 @@ handle.destroy();                     // call exactly once`;
         <Callout kind="tip" title="Pass the item and a named callback" body={"Hand rows the item and a stable function (onRemove={remove}) and let the child call onRemove(todo.id). Arrow functions are not valid in props (onRemove={() => remove(todo.id)} is WIZZ-P032), and a prop that calls a function returning a new one (onRemove={makeRemover(todo.id)}) is a new value on every list update, which re-renders every row."} />
         <Callout kind="warn" title="Rows update when the collection is assigned" body={"A row's props are re-evaluated only when its collection is assigned, as for native rows. A prop that reads other state, such as selected={currentId}, keeps its old value until then: put per-row flags on the items, or reassign the collection after the state changes."} />
         <p>Server rendering renders every row through the child's server module, and hydration adopts each row's child in place. A hydration mismatch inside one row re-renders only that row. A child that declares no props ignores any attributes you pass it. From 1.28.0 a row component can also sit inside an <code>{"{#if}"}</code> or an inner <code>{"{#each}"}</code> nested in the row; it is destroyed when that branch closes or its row is removed (see <a href="/docs/reactivity#nested-blocks">Nested blocks in rows</a>).</p>
+
+        <h3 id="slots" class="reveal">Slots</h3>
+        <p>From 1.29.0 a component can render content its parent passes between its tags. The child places <code>{"<wizz:slot />"}</code> where that content goes; a layout that wraps page content:</p>
+        <CodeBlock code={layoutSource} lang="wizz" title="Layout.wizz" />
+        <CodeBlock code={slotPageSource} lang="wizz" title="Home.wizz" />
+        <ul>
+          <li><strong>The content belongs to the parent.</strong> It reads the parent's state, runs the parent's handlers, is styled by the parent's scoped CSS, and updates with the parent: clicking the button re-renders only the paragraph, never the layout.</li>
+          <li><strong>The child decides where and when it renders.</strong> A slot inside the child's <code>{"{#if}"}</code> builds the content when the branch opens and releases it, listeners and child components included, when the branch closes.</li>
+          <li><strong>Fallback.</strong> Content inside <code>{"<wizz:slot>"}</code> … <code>{"</wizz:slot>"}</code> renders when the parent passes nothing; whitespace alone counts as nothing.</li>
+          <li><strong>Forwarding.</strong> A child can pass its own slot on to a component it renders: <code>{"<Panel><wizz:slot /></Panel>"}</code>.</li>
+          <li><strong>Server rendering and hydration.</strong> Slot content renders on the server inside the child's markup and hydrates in place. A mismatch inside it remounts only that child, inside its own root.</li>
+        </ul>
+        <Callout kind="note" title="One default slot" body={"A component has one slot. Named slots and slot props (handing the child's state back to the content) are not supported: a second <wizz:slot> is WIZZ-P065, attributes on it are WIZZ-P066, and a slot outside every element or inside an {#each} body is WIZZ-P067. Content passed to a child with no <wizz:slot> is not rendered. To hand a child more than one region, pass the extra pieces as props or split the child into components the parent composes."} />
 
         <h2 id="styles" class="reveal">Scoped styles</h2>
         <p>Every element a component renders carries a generated <code>data-wizz-s</code> attribute, and each selector's terminal element gains it — so two components can both style <code>h2</code> without colliding. <code>@keyframes</code> names are suffixed the same way. Global resets and tokens stay in <code>App.css</code>.</p>
@@ -344,7 +387,8 @@ handle.destroy();                     // call exactly once`;
               <tr><td>A template needs a root element</td><td>Wrap content in one native element</td><td><code>WIZZ-G001</code></td></tr>
               <tr><td>One <code>{"<wizz:head>"}</code> / <code>{"<wizz:style>"}</code></td><td>Merge the blocks</td><td><code>WIZZ-P013</code> / <code>P014</code></td></tr>
               <tr><td>No plain <code>{"<style>"}</code></td><td>Use <code>{"<wizz:style>"}</code></td><td><code>WIZZ-P020</code></td></tr>
-              <tr><td>No children on component tags</td><td>Pass props</td><td><code>WIZZ-G008</code></td></tr>
+              <tr><td>One <code>{"<wizz:slot>"}</code> per component, without attributes</td><td>Pass extra regions as props</td><td><code>WIZZ-P065</code> / <code>P066</code></td></tr>
+              <tr><td><code>{"<wizz:slot>"}</code> inside an element, not in an {"{#each}"} body</td><td>Move the slot into the root element, outside the list</td><td><code>WIZZ-P067</code></td></tr>
               <tr><td>No <code>on:</code> on component tags</td><td>Pass a callback prop</td><td><code>WIZZ-G011</code></td></tr>
               <tr><td>Component tags inside a native element</td><td>Wrap the tag</td><td><code>WIZZ-G010</code></td></tr>
               <tr><td>Props are read-only</td><td>Copy into a local <code>let</code></td><td><code>WIZZ-G015</code></td></tr>

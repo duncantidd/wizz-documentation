@@ -13,7 +13,7 @@ ARG WIZZ_SOURCE=release
 FROM node:22-alpine AS cli-release
 
 # Pin the CLI so a new Wizz release never changes a deploy silently.
-ARG WIZZ_VERSION=1.28.0
+ARG WIZZ_VERSION=1.29.1
 
 # The installer is a bash script that downloads and checksums the release.
 RUN apk add --no-cache bash curl
@@ -40,8 +40,14 @@ FROM cli-${WIZZ_SOURCE} AS build
 
 WORKDIR /app
 COPY . .
+# The public address for dist/sitemap.xml. Override with
+# --build-arg SITE_URL=... (or a Render environment variable, which Render
+# passes to Docker builds as a build argument); an empty value writes no
+# sitemap.
+ARG SITE_URL=https://www.wizzjs.com
 RUN wizz build --adapter node \
- && cp llms.txt llms-full.txt dist/
+ && cp llms.txt llms-full.txt dist/ \
+ && SITE_URL="$SITE_URL" node scripts/sitemap.mjs dist
 
 # ---- Runtime stage: only the self-contained dist/ and Node -----------------
 FROM node:22-alpine AS runtime

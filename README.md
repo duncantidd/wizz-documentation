@@ -36,12 +36,20 @@ and open http://localhost:8081 (the release build stays on http://localhost:8080
     docker build --build-arg WIZZ_SOURCE=local --build-context wizz=../wizzjs -t wizz-documentation:local .
     docker run --rm -p 8081:8080 wizz-documentation:local
 
+### Sitemap
+
+The Docker build writes dist/sitemap.xml from the build's route manifest (dist/runtime/routes.js), so it lists every page the site serves. A sitemap needs absolute URLs, so it uses the SITE_URL build argument, which defaults to the site's public address, https://www.wizzjs.com. To build for another address, pass --build-arg SITE_URL=... (or set SITE_URL on the Render service, which Render passes to Docker builds as a build argument); an empty SITE_URL writes no sitemap. Outside Docker:
+
+    wizz build
+    SITE_URL=https://www.wizzjs.com node scripts/sitemap.mjs dist
+
 A local build only proves the site is ready: Render still uses the pinned release, so merge to main only after that compiler version is released and WIZZ_VERSION is bumped to it.
 
 ## Project layout
 
     index.html                   Document shell
     App.css                      Global design tokens and landing-page layout
+    scripts/sitemap.mjs          Writes dist/sitemap.xml from the route manifest (needs SITE_URL)
     src/App.wizz                 Landing page (served at /)
     src/pages/Home.wizz          Routed page (served at /home)
     src/components/Counter.wizz  Imported component with persistent state
