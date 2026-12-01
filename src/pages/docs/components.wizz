@@ -14,6 +14,7 @@
     { id: "props", label: "Props" },
     { id: "props-demo", label: "Live: props in action", depth: 3 },
     { id: "composition", label: "Composition & imports" },
+    { id: "row-components", label: "Row components in {#each}", depth: 3 },
     { id: "styles", label: "Scoped styles" },
     { id: "head", label: "Document head" },
     { id: "lifecycle", label: "Lifecycle & DOM rendering" },
@@ -138,6 +139,40 @@
   <SearchBar onSearch={handleSearch} placeholder="Filter…" />
 </div>`;
 
+  const rowListSource = `<script>
+  ${"import"} TodoItem from "./TodoItem.wizz";
+  let todos = [{ id: 1, text: "Write docs", done: false }];
+
+  function toggle(id) {
+    todos = todos.map((todo) => (todo.id === id ? { id: todo.id, text: todo.text, done: !todo.done } : todo));
+  }
+
+  function remove(id) {
+    todos = todos.filter((todo) => todo.id !== id);
+  }
+<\/script>
+
+<ul class="todos">
+  {#each todos as todo (todo.id)}
+    <TodoItem todo={todo} onToggle={toggle} onRemove={remove} />
+  {/each}
+</ul>`;
+
+  const rowChildSource = `<script>
+  export let todo = { id: 0, text: "", done: false };
+  export let onToggle = null;
+  export let onRemove = null;
+
+  function flip() { onToggle(todo.id); }
+  function drop() { onRemove(todo.id); }
+<\/script>
+
+<li class={todo.done ? "todo done" : "todo"}>
+  <input type="checkbox" checked={todo.done} on:change={flip} />
+  <span>{todo.text}</span>
+  <button on:click={drop}>Remove</button>
+</li>`;
+
   const styleSource = `<main>
   <Card />
   <h2>Page heading</h2>
@@ -261,10 +296,24 @@ handle.destroy();                     // call exactly once`;
         <ul>
           <li><strong>No children or slots</strong> — pass content through props, or compose with native elements around the tag.</li>
           <li><strong>No <code>on:</code> directives on component tags</strong> — pass a callback prop instead.</li>
-          <li><strong>No components inside {"{#each}"}</strong> — render native markup in loops.</li>
+          <li><strong>Components work inside {"{#each}"}</strong> (1.27.0+), as the row's root or inside it — see below.</li>
           <li>Destroying a parent destroys every imported child.</li>
         </ul>
         <CodeBlock code={callbackSource} lang="wizz" title="Toolbar.wizz" />
+
+        <h3 id="row-components" class="reveal">Row components in {"{#each}"}</h3>
+        <p>From 1.27.0 an imported component can render each row of a list, either as the row's single root or anywhere inside the row's element. Every row owns its own instance:</p>
+        <ul>
+          <li>It <strong>mounts</strong> when its item is created, once the row is attached.</li>
+          <li>It <strong>receives new props</strong> through <code>setProps()</code> whenever the collection is assigned. Props are compared with <code>Object.is</code>, so a row whose props did not change does not re-render.</li>
+          <li>It is <strong>destroyed</strong> — hooks, listeners, and its own children — when its item leaves the list, when an <code>{"{#if}"}</code> branch holding the list is replaced, or when the parent is destroyed.</li>
+          <li>In a <strong>keyed</strong> list the instance moves with its item and keeps its own state. A <strong>keyless</strong> list reuses instances by position: position 0 keeps its instance, and that instance's state, while showing whichever item is now first.</li>
+        </ul>
+        <CodeBlock code={rowListSource} lang="wizz" title="TodoList.wizz" />
+        <CodeBlock code={rowChildSource} lang="wizz" title="TodoItem.wizz" />
+        <Callout kind="tip" title="Pass the item and a named callback" body={"Hand rows the item and a stable function (onRemove={remove}) and let the child call onRemove(todo.id). Arrow functions are not valid in props (onRemove={() => remove(todo.id)} is WIZZ-P032), and a prop that calls a function returning a new one (onRemove={makeRemover(todo.id)}) is a new value on every list update, which re-renders every row."} />
+        <Callout kind="warn" title="Rows update when the collection is assigned" body={"A row's props are re-evaluated only when its collection is assigned, as for native rows. A prop that reads other state, such as selected={currentId}, keeps its old value until then: put per-row flags on the items, or reassign the collection after the state changes."} />
+        <p>Server rendering renders every row through the child's server module, and hydration adopts each row's child in place. A hydration mismatch inside one row re-renders only that row. A child that declares no props ignores any attributes you pass it.</p>
 
         <h2 id="styles" class="reveal">Scoped styles</h2>
         <p>Every element a component renders carries a generated <code>data-wizz-s</code> attribute, and each selector's terminal element gains it — so two components can both style <code>h2</code> without colliding. <code>@keyframes</code> names are suffixed the same way. Global resets and tokens stay in <code>App.css</code>.</p>
@@ -307,7 +356,7 @@ handle.destroy();                     // call exactly once`;
               <tr><td>{"{#each}"} names a bare collection, no index alias</td><td>Copy into a top-level <code>let</code>; store indexes on items</td><td><code>WIZZ-P002</code></td></tr>
               <tr><td>{"{#each}"} inside a native element</td><td>Wrap the block</td><td><code>WIZZ-G002</code></td></tr>
               <tr><td>One root element per {"{#each}"} body</td><td>Wrap the row</td><td><code>WIZZ-G003</code></td></tr>
-              <tr><td>No components or nested blocks inside {"{#each}"}</td><td>Native markup + precomputed row values</td><td><code>WIZZ-G004</code> / <code>G005</code></td></tr>
+              <tr><td>No nested <code>{"{#if}"}</code>/<code>{"{#each}"}</code> inside {"{#each}"}</td><td>Precomputed row values, or a row component</td><td><code>WIZZ-G005</code></td></tr>
             </tbody>
           </table>
         </div>

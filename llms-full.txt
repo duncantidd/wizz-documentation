@@ -2,7 +2,7 @@
 
 > Wizz.js is a zero-dependency, full-stack JavaScript framework. Single-file `.wizz` components compile ahead of time to plain DOM creation/update code and statically scoped CSS. Pages server-render by default and hydrate in the browser, with no Virtual DOM, no npm runtime packages, and built-in server API routes.
 
-Versions covered: compiler 1.26.0, syntax 1.6.0, output 1.13.1 (`wizz --version`).
+Versions covered: compiler 1.27.0, syntax 1.7.0, output 1.14.0 (`wizz --version`).
 Human-readable docs: /docs/getting-started. Index: /llms.txt. Source: https://github.com/duncantidd/wizz.js
 
 Wizz.js is NOT React, Vue, or Svelte. Its template grammar is deliberately tiny and statically analyzable, and the compiler rejects most idioms from other frameworks with a stable diagnostic code. When in doubt, compute it in `<script>` and reference the result by name.
@@ -207,7 +207,7 @@ The child declares props with `export let`; the parent passes them as attributes
 - Render components as self-closing tags inside a native element (WIZZ-G010).
 - No children or slots: `<Card><p>x</p></Card>` is WIZZ-G008. Pass content through props.
 - No `on:` directives on component tags (WIZZ-G011). Pass a callback prop.
-- No components inside `{#each}` (WIZZ-G004).
+- Components work inside `{#each}` from 1.27.0 (before that, WIZZ-G004). See section 9.
 - Destroying a parent destroys every imported child.
 
 ---
@@ -349,14 +349,38 @@ onMount(recompute);
 Every `{#each}` must:
 
 1. Sit directly inside a native element (WIZZ-G002).
-2. Have exactly one native root element per row (WIZZ-G003).
+2. Have exactly one root per row (WIZZ-G003): a native element, or an imported component tag (1.27.0+).
 3. Iterate a top-level `let` to update on reassignment (a `const` renders once).
 4. Name the collection with a bare identifier: `{#each state.items as item}` and an index alias (`item, i`) are WIZZ-P002. Copy into a top-level `let` and store any index you need on the items.
 
 Row bodies may NOT contain:
 
-- Imported components (WIZZ-G004)
-- Nested `{#if}` or `{#each}` (WIZZ-G005): precompute per-row classes and labels in the script
+- Nested `{#if}` or `{#each}` (WIZZ-G005): precompute per-row classes and labels in the script, or move the row into a row component, whose own template can branch
+
+Row components (1.27.0+): an imported component can be a row's root or sit anywhere inside the row element. Before 1.27.0 this was WIZZ-G004.
+
+```wizz
+<script>
+  import TodoItem from "./TodoItem.wizz";
+  let todos = [{ id: 1, text: "Write docs", done: false }];
+
+  function remove(id) {
+    todos = todos.filter((todo) => todo.id !== id);
+  }
+</script>
+
+<ul>
+  {#each todos as todo (todo.id)}
+    <TodoItem todo={todo} onRemove={remove} />
+  {/each}
+</ul>
+```
+
+- Each row owns its own instance. It mounts when its item is created, receives new props through `setProps()` whenever the collection is assigned (compared with `Object.is`, so a row with unchanged props does not re-render), and is destroyed when its item leaves the list, when an `{#if}` branch holding the list is replaced, or when the parent is destroyed.
+- Keyed lists move the instance with its item and keep its state. Keyless lists reuse instances by position.
+- Pass the item and a named callback (`onRemove={remove}`); the child calls `onRemove(todo.id)`. Arrow functions are not valid in props: `onRemove={() => remove(todo.id)}` is WIZZ-P032. A prop that calls a function returning a new one (`onRemove={makeRemover(todo.id)}`) is a new value on every list update and re-renders every row.
+- Row props are re-evaluated only when the collection is assigned. A prop that reads other state (`selected={currentId}`) stays stale until then: put per-row flags on the items.
+- Rows server-render through the child's server module and hydrate in place; a mismatch inside one row re-renders only that row. A child that declares no props ignores attributes passed to it.
 
 Row event handlers (1.22.0+): `on:` directives anywhere in a row run with the item variable in scope. Write per-row handlers as inline arrows (`on:click={() => removeTodo(todo.id)}`), which read the latest item when a keyed row is updated with a replacement object; a factory call (`on:click={makeHandler(todo)}`) evaluates once when the row is created and keeps the first item value. Before 1.22.0, `on:` inside `{#each}` failed with WIZZ-G006 — on older compilers, attach one listener to the parent container and delegate with `event.target.closest("[data-id]")`.
 
@@ -508,7 +532,7 @@ Secrets go in a gitignored `.env.server` at the project root (`KEY=VALUE` lines)
 
 Pages server-render by default. The server calls the page's `renderComponent()`, puts the HTML in `#app`, places an `application/wizz-state` script beside it, and the router hydrates instead of re-rendering. On any hydration mismatch it warns once and remounts cleanly.
 
-Server-renderable: static markup, text and attribute expressions, props, the initially taken `{#if}` branch, `{#each}`, and imported components (recursively, if each child is renderable). Event handlers and lifecycle hooks are client-only. Author scripts run on the server, so reading browser globals at the top level of a script breaks SSR: use `onMount`.
+Server-renderable: static markup, text and attribute expressions, props, the initially taken `{#if}` branch, `{#each}`, and imported components, including row components in `{#each}` (1.27.0+; recursively, if each child is renderable). Event handlers and lifecycle hooks are client-only. Author scripts run on the server, so reading browser globals at the top level of a script breaks SSR: use `onMount`.
 
 Built modules carry no CSS when the shell links `/wizz.css`, which `wizz build` arranges. An application that serves them from its own HTML instead of the built shell must link `/wizz.css` from that document, or pages arrive unstyled.
 
@@ -571,7 +595,7 @@ Most common:
 | WIZZ-G027 (warning) | Array changed in place (`push`, `sort`, ...) with no assignment after it (1.26.0+) | Add `items = items;` after the call, or assign a copy |
 | WIZZ-G002 | `{#each}` outside a native element | Wrap the block |
 | WIZZ-G003 | `{#each}` body needs one root element | Wrap the row |
-| WIZZ-G004 | Component inside `{#each}` | Native markup in rows |
+| WIZZ-G004 | Retired in 1.27.0 (was: component inside `{#each}`) | Supported in 1.27.0+; upgrade, or use native row markup |
 | WIZZ-G005 | Nested block inside `{#each}` | Precompute row values |
 | WIZZ-G006 | Retired in 1.22.0 (was: `on:` inside `{#each}`) | Supported in 1.22.0+; upgrade or delegate from the container |
 | WIZZ-G008 | Children on a component tag | Pass props |
@@ -582,7 +606,7 @@ Most common:
 
 Parse stage (WIZZ-P): P001 tokenizer error · P002 malformed `{#each}` · P003 unexpected `{/each}` · P004 unexpected `{/if}` · P005 unexpected `{:else}` · P006 disallowed child in `<title>` · P007 disallowed element in `<wizz:head>` · P008 element in `<wizz:style>` · P009 attributes on `<wizz:head>` · P010 nested `<wizz:head>` · P011 attributes on `<wizz:style>` · P012 nested `<wizz:style>` · P013 duplicate `<wizz:head>` · P014 duplicate `<wizz:style>` · P015 block directive in `<wizz:head>` · P016 expression directly in `<wizz:head>` · P017 expression in `<wizz:style>` · P018 mismatched closing tag · P019 only title/meta/link in head · P020 plain `<style>` · P021 closing tag on void element · P022 unclosed tag · P023 unexpected closing tag · P024 unsupported token · P025 unclosed string in expression · P026 unexpected character in expression · P027 unparseable expression start · P028 expected `)` · P029 expected property after `.` · P030 unexpected expression token · P031 missing `{#if}` condition · P032 dynamic attribute missing expression · P033 template expression error · P034 invalid prop name · P035 reserved prop prefix `__wizz` · P036 `export let` without a name · P037 `export` not at top level · P038 one prop per `export let` · P039 invalid prop declaration · P040 duplicate prop · P041 prop missing value · P042 prop missing semicolon · P043 unsupported export syntax · P044 `persist()` on a prop · P045 `persist()` on a const · P046 `persist()` not top level · P047 statements trailing a `persist()` declaration · P048 `persist()` missing arguments · P049 `persist()` extra arguments · P050 `persist()` key not a string literal · P051 nested `persist()` · P052 unparseable `persist()` call · P053 expression depth budget exceeded · P054 template depth budget exceeded · P055 interpolation inside a quoted attribute value (1.22.1+) · P056 `++`/`--` in an expression · P057 number or string literal a module cannot load · P058 conditional missing `:` · P059 calling something other than a name or method · P060 code-from-string sink in an expression that calls · P061 reserved word as a name · P062 unsupported binding · P063 invalid binding target · P064 conflicting binding (P056–P064: 1.23.0+).
 
-Generate stage (WIZZ-G): G001 no root element · G002 `{#each}` outside native element · G003 `{#each}` body needs one root · G004 component in `{#each}` · G005 unsupported node in `{#each}` (nested blocks) · G006 retired in 1.22.0 (was: `on:` in `{#each}`) · G007 invalid prop attribute name · G008 children on component tag · G009 component missing id (internal) · G010 component tag outside native element · G011 `on:` on component tag · G012 event directive missing handler · G013 invalid event directive · G014 disallowed child in `<title>` · G015 assignment to a prop · G016 imports must be on their own lines · G017 reserved reactive name · G018 server build: unsupported node · G019 server build: unsupported head node · G020 server build: component not server-renderable · G021 void element with children · G022 hydration: unsupported node · G023 hydration: unsupported node in `{#each}` · G024 `persist()` rewrite drift (internal) · G025 reserved top-level, prop, or import name · G026 warning: reactive name assigned where no update is scheduled (1.23.0+) · G027 warning: array changed in place with no assignment afterwards (1.26.0+).
+Generate stage (WIZZ-G): G001 no root element · G002 `{#each}` outside native element · G003 `{#each}` body needs one root · G004 retired in 1.27.0 (was: component in `{#each}`) · G005 unsupported node in `{#each}` (nested blocks) · G006 retired in 1.22.0 (was: `on:` in `{#each}`) · G007 invalid prop attribute name · G008 children on component tag · G009 component missing id (internal) · G010 component tag outside native element · G011 `on:` on component tag · G012 event directive missing handler · G013 invalid event directive · G014 disallowed child in `<title>` · G015 assignment to a prop · G016 imports must be on their own lines · G017 reserved reactive name · G018 server build: unsupported node · G019 server build: unsupported head node · G020 server build: component not server-renderable · G021 void element with children · G022 hydration: unsupported node · G023 hydration: unsupported node in `{#each}` · G024 `persist()` rewrite drift (internal) · G025 reserved top-level, prop, or import name · G026 warning: reactive name assigned where no update is scheduled (1.23.0+) · G027 warning: array changed in place with no assignment afterwards (1.26.0+).
 
 ---
 
@@ -597,7 +621,7 @@ Generate stage (WIZZ-G): G001 no root element · G002 `{#each}` outside native e
 | `{:else if b}` | Nest `{#if b}` inside `{:else}` |
 | `<Card><p>Body</p></Card>` / `<slot>` | `<Card body="..." />` or compose native elements around the tag |
 | `<Child on:save={fn} />` / `@save` / `onSave` event emit | Callback prop: `<Child onSave={fn} />`, child calls `onSave(value)` |
-| `{#each}` row with a component (`<Row item={item} />`) | Native row markup (`on:click={() => fn(item.id)}` on native elements inside `{#each}` works in 1.22.0+; on older compilers use a delegated listener on the parent) |
+| `<Row item={item} onPick={() => pick(item.id)} />` in `{#each}` | `<Row item={item} onPick={pick} />` (row components work in 1.27.0+; arrow props are WIZZ-P032, so the child calls `onPick(item.id)`). On older compilers, use native row markup with `on:` handlers. |
 | `items.push(x)` on its own | `items.push(x); items = items;` or `items = [...items, x];` (a bare push is warning WIZZ-G027, 1.26.0+) |
 | `$:` reactive statements, `computed`, `useMemo` | A `recompute()` function called after changes and in `onMount` |
 | `useState`, `ref()`, `$state` | Top-level `let` |

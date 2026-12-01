@@ -264,7 +264,7 @@ const { source, sourceMap } = compileServer(componentSource, {
   const versionsExample = `const { VERSIONS } = require("./src/compiler");
 
 VERSIONS;
-// { compiler: "1.26.0", syntax: "1.6.0", output: "1.13.1" }  (frozen)`;
+// { compiler: "1.27.0", syntax: "1.7.0", output: "1.14.0" }  (frozen)`;
 
   const noParams = [];
 
@@ -331,7 +331,7 @@ export default async function handler(request) {
 
   const generateCodes = [
     ["G001", "Template has no root element"], ["G002", "{#each} outside a native element"],
-    ["G003", "{#each} body must have one root element"], ["G004", "Component inside {#each}"],
+    ["G003", "{#each} body must have one root element"], ["G004", "Retired in 1.27.0 (was: component inside {#each})"],
     ["G005", "Unsupported node inside {#each} (nested blocks)"], ["G006", "Retired in 1.22.0 (was: on: directive inside {#each})"],
     ["G007", "Invalid prop attribute name"], ["G008", "Children on a component tag"],
     ["G009", "Component missing its id (internal pipeline guard)"], ["G010", "Component tag outside a native element"],
@@ -368,7 +368,7 @@ export default async function handler(request) {
     <main id="main" class="doc-main glass" on:pointermove={trackSheen}>
       <article class="prose">
         <header>
-          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.26.0 · syntax 1.6.0 · output 1.13.1</p>
+          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.27.0 · syntax 1.7.0 · output 1.14.0</p>
           <h1 class="rise" style="--i: 1">API Reference</h1>
           <p class="lead rise" style="--i: 2">The complete public surface: what a component script can call, what a template can express, what every compiled module exports, and the compiler, router, and server entry points behind them.</p>
         </header>
@@ -385,7 +385,7 @@ export default async function handler(request) {
         <ApiEntry anchor="on-directive" name="on:event" kind="directive" origin="native elements" signature={'<element on:event={handler}>'} summary="Attaches a native listener with addEventListener. Client-only; removed automatically when its row, branch, or component is destroyed. Allowed inside {#each} bodies with the item in scope (1.22.0+). Not allowed on component tags (WIZZ-G011) — pass a callback prop instead." params={onParams} returns="" example={onExample} exampleTitle="directives" />
         <ApiEntry anchor="bind-directive" name="bind:value / bind:checked" kind="directive" origin="form elements" signature={'<input bind:value={name}>'} summary={"Two-way binding with a top-level let (1.23.0+): sugar for value={name} plus an on:input (on:change for select and checkboxes) handler that assigns name. Server-renders the value, hydrates, and writes persist() state through. Not on component tags or inside {#each} bodies, and props cannot be bound (WIZZ-P062 to WIZZ-P064)."} params={bindParams} returns="" example={bindExample} exampleLang="wizz" exampleTitle="FoodForm.wizz" />
         <ApiEntry anchor="if-block" name="{#if} … {:else} … {/if}" kind="block" origin="template" signature="{#if condition} … {:else} … {/if}" summary="Renders the matching branch and swaps branches in place when a reactive dependency of condition changes (1.22.0+), releasing the old branch's listeners, lists, and child components. A condition with no reactive dependencies renders once at mount." params={ifParams} returns="" example={ifExample} exampleTitle="branch" />
-        <ApiEntry anchor="each-block" name="{#each} … {/each}" kind="block" origin="template" signature="{#each items as item (key)} <row /> {/each}" summary="Renders one native root element per item, inside a native parent. Elements inside the body may use on: directives with item in scope (1.22.0+). Bodies may not contain components (WIZZ-G004) or nested blocks (WIZZ-G005)." params={eachParams} returns="" example={eachExample} exampleTitle="list" />
+        <ApiEntry anchor="each-block" name="{#each} … {/each}" kind="block" origin="template" signature="{#each items as item (key)} <row /> {/each}" summary="Renders one root per item, inside a native parent: a native element, or an imported component (1.27.0+), which gets one instance per row, destroyed with its item and kept with its state when a keyed item moves. Elements inside the body may use on: directives with item in scope (1.22.0+). Bodies may not contain nested blocks (WIZZ-G005)." params={eachParams} returns="" example={eachExample} exampleTitle="list" />
         <ApiEntry anchor="wizz-head" name="<wizz:head>" kind="block" origin="component root" signature="<wizz:head> <title/> <meta/> <link/> </wizz:head>" summary="Per-component document metadata. Server-rendered into the head and adopted on hydration; client mounts prepend tagged nodes and destroy() releases them. Multiple titles resolve last-in-tree-wins." params={headParams} returns="" example={headExample} exampleTitle="head" />
         <ApiEntry anchor="wizz-style" name="<wizz:style>" kind="block" origin="component root" signature="<wizz:style> /* raw CSS */ </wizz:style>" summary="Component-scoped CSS. Delivered once per document in dev, adopted on hydration, refcounted on client mounts, and extracted to dist/wizz.css by wizz build, whose modules then carry no CSS. Expressions are never interpolated into CSS." params={styleParams} returns="" example={styleExample} exampleTitle="styles" />
 

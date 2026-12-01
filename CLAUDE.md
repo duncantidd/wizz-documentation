@@ -41,7 +41,7 @@ Before writing, refactoring, or reviewing frontend styling or architecture, you 
 
 1. **Zero-Dependency Dogfooding**: The documentation site serves as both the reference manual and a live architectural proof of Wizz.js. Every interactive widget, navigation bar, search filter, and live demo on the site runs natively on Wizz.js with zero third-party runtime packages.
 2. **Compile-Time Guarantees Over Runtime Bloat**: Wizz.js enforces strict structural rules at compile time (single native root element, restricted template expressions, constrained `{#each}` loops, and static `[data-wizz-s]` attribute CSS scoping) so the browser executes minimal, predictable DOM operations without a Virtual DOM diffing engine.
-3. **Eliminating Framework Hallucinations**: AI agents frequently assume React, Vue, or Svelte idioms (such as arbitrary JS inside `{...}`, `<slot>` children, `on:` events on component tags, or components nested inside `{#each}`). Adhering strictly to `.skills/wizz/` and the compiler contracts below prevents `WIZZ-P###` and `WIZZ-G###` compiler errors.
+3. **Eliminating Framework Hallucinations**: AI agents frequently assume React, Vue, or Svelte idioms (such as arbitrary JS inside `{...}`, `<slot>` children, `on:` events on component tags, or arrow functions passed as props). Adhering strictly to `.skills/wizz/` and the compiler contracts below prevents `WIZZ-P###` and `WIZZ-G###` compiler errors.
 
 ---
 
@@ -77,7 +77,8 @@ Consult `.skills/wizz/README.md` and its 4 sub-guides before writing `.wizz` fil
   - Use default imports only: `import Counter from "./components/Counter.wizz";`
   - Render imported components as **self-closing tags** inside a native DOM parent: `<Counter showReset={true} />`.
   - **No children or slots**: Never write `<Card><p>Child</p></Card>`. Pass content via props (`<Card title="Intro" body="..." />`) or compose using native elements.
-  - **No `on:` directives on component tags**: `on:<event>` works only on native HTML elements. Pass callback functions as props instead (`<SearchBar onSearch={handleSearch} />`).
+  - **No `on:` directives on component tags**: `on:<event>` works only on native HTML elements. Pass callback functions as props instead (`<SearchBar onSearch={handleSearch} />`). Props take template expressions, so an arrow prop (`onSearch={() => run(q)}`) is `WIZZ-P032`: pass a named function.
+  - **Row components (1.27.0+)**: a component may be an `{#each}` row's root or sit inside the row element (`{#each todos as todo (todo.id)}<TodoItem todo={todo} onRemove={remove} />{/each}`). Each row owns one instance: destroyed with its item, kept with its state when a keyed item moves, reused by position in keyless lists. Pass the item and a named callback; the child calls `onRemove(todo.id)`. Use this on the site only once `WIZZ_VERSION` in the `Dockerfile` is 1.27.0 or later, since that is the compiler Render builds with.
 - **Reactivity, Props, Persistence & Lifecycle**:
   - **Reactive State**: Top-level `let` variables in `<script>` are reactive and batch DOM updates on the next microtask. Assignment is the only trigger, with no identity check: assign a copy (`items = [...items, newItem]`, `items = items.filter(...)`) or mutate and then assign the same array (`items.push(newItem); items = items;`). A bare `.push()`/`.splice()` with nothing assigned afterwards does not update the DOM (`WIZZ-G027`). Member writes (`user.name = x`) mark the root name.
   - **Read-Only Props**: Declare props with `export let propName = defaultValue;`. Never mutate an `export let` prop inside the child component.
@@ -88,9 +89,9 @@ Consult `.skills/wizz/README.md` and its 4 sub-guides before writing `.wizz` fil
   - **Branching**: `{#if condition} ... {:else} ... {/if}` uses safe expressions (or precomputed booleans) and re-evaluates whenever a reactive `let` or prop read by `condition` changes, swapping branches in place.
   - **`{#each}` 4 Strict Constraints**:
     1. Must be immediately enclosed inside a native HTML element (`<ul>`, `<div>`, `<nav>`).
-    2. Loop body must have **exactly one native root element** (`<li data-id={item.id}>...</li>`).
+    2. Loop body must have **exactly one root**: a native element (`<li data-id={item.id}>...</li>`) or, from 1.27.0, an imported component tag.
     3. Iterated collection must be a top-level reactive `let` variable.
-    4. Loop body **MUST NOT** contain imported components (`WIZZ-G004`) or nested `{#if}` / `{#each}` blocks (`WIZZ-G005`). (`on:<event>` directives inside `{#each}` bodies are supported in Wizz 1.22.0+ with the item variable in scope.)
+    4. Loop body **MUST NOT** contain nested `{#if}` / `{#each}` blocks (`WIZZ-G005`); a row component's own template may branch. (`on:<event>` directives inside `{#each}` bodies are supported in Wizz 1.22.0+ with the item variable in scope; components in rows failed with `WIZZ-G004` before 1.27.0.)
   - **List Interactions**: Use `on:click={() => handleRow(item.id)}` on native elements inside `{#each}` (1.22.0+), or attach `on:click={handleListClick}` to the parent container outside `{#each}` and resolve the clicked item via `event.target.closest('[data-id]')`.
   - **List Conditionals**: Write per-row classes inline (`class={item.id === currentId ? "nav-item is-active" : "nav-item"}`, 1.23.0+) or precompute them inside `<script>` (`item.activeClass = ...`) and bind unquoted: `class={"nav-item " + item.activeClass}`. Row text and attributes refresh when the collection is reassigned, so a row that reads outer state such as `currentId` needs the collection rebuilt after it changes. A quoted `class="nav-item {item.activeClass}"` fails with WIZZ-P055 (1.22.1+; older compilers rendered the braces literally).
 
