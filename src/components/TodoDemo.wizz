@@ -1,6 +1,7 @@
 <script>
-  // Persisted, keyed list. Rows carry precomputed classes because {#each}
-  // bodies take no nested blocks; one delegated listener handles every row.
+  // Persisted, keyed list. Rows carry precomputed classes (written before
+  // 1.28.0 allowed nested blocks in {#each} bodies); one delegated listener
+  // handles every row.
   let todos = persist("wizz_docs_todos", [
     { id: 1, title: "Read the component contract", done: true, rowClass: "item is-done", checked: "true" },
     { id: 2, title: "Build a keyed list", done: false, rowClass: "item", checked: "false" },

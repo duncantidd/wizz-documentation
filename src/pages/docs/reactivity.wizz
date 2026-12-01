@@ -16,6 +16,7 @@
     { id: "events", label: "Event handling" },
     { id: "bindings", label: "Two-way bindings" },
     { id: "lists", label: "Lists with {#each}" },
+    { id: "nested-blocks", label: "Nested blocks in rows", depth: 3 },
     { id: "todo-demo", label: "Live: keyed todo list", depth: 3 },
     { id: "conditionals", label: "Conditional rendering" },
     { id: "persist", label: "persist(): cross-tab state" },
@@ -147,6 +148,34 @@ assignment is what schedules the update.`;
 <\/script>
 
 <ul class="tags">{#each tags as tag}<li>{tag}</li>{/each}</ul>`;
+
+  const nestedSource = `<script>
+  let groups = [
+    { id: 1, name: "Fruit", open: true, items: [{ id: 1, label: "Apple" }, { id: 2, label: "Pear" }] },
+    { id: 2, name: "Bread", open: false, items: [] }
+  ];
+
+  function toggle(id) {
+    groups = groups.map((group) => (group.id === id ? { ...group, open: !group.open } : group));
+  }
+<\/script>
+
+<ul class="groups">
+  {#each groups as group (group.id)}
+    <li>
+      <button type="button" on:click={() => toggle(group.id)}>{group.name}</button>
+      {#if group.open}
+        <ol>
+          {#each group.items as item (item.id)}
+            <li>{item.label}</li>
+          {/each}
+        </ol>
+      {:else}
+        <span>closed</span>
+      {/if}
+    </li>
+  {/each}
+</ul>`;
 
   const ifSource = `<script>
   let open = false;
@@ -309,10 +338,21 @@ assignment is what schedules the update.`;
         <p>For primitives, or when position is identity enough, omit the key. A keyless block updates rows in place by index, appends as it grows, and trims as it shrinks.</p>
         <CodeBlock code={keylessSource} lang="wizz" title="Tags.wizz" />
         <div class="grid-2">
-          <div class="mini-card"><h3>Every {"{#each}"} must…</h3><p>sit inside a native element, have exactly one root per row (a native element, or a component from 1.27.0), and iterate a reactive <code>let</code> to update (a <code>const</code> renders once).</p></div>
-          <div class="mini-card"><h3>Row bodies may not contain…</h3><p>nested {"{#if}"}/{"{#each}"} blocks (<code>WIZZ-G005</code>). Precompute per-row classes and labels in the script, or move the row into a <a href="/docs/components#row-components">row component</a>, whose own template can branch. Before 1.27.0, components in rows also failed (<code>WIZZ-G004</code>).</p></div>
+          <div class="mini-card"><h3>Every {"{#each}"} must…</h3><p>sit inside a native element, have exactly one root per row (a native element, or a component from 1.27.0), and iterate a reactive <code>let</code> to update (a <code>const</code> renders once). The collection is a name or, from 1.28.0, a member path: <code>{"{#each store.items as item}"}</code> re-renders when <code>store</code> is assigned.</p></div>
+          <div class="mini-card"><h3>Row bodies may not…</h3><p>have a block as the row's root: one root per row (<code>WIZZ-G003</code>). Inside that root, {"{#if}"} and {"{#each}"} nest freely from 1.28.0 (before that, <code>WIZZ-G005</code>). The collection cannot index or call (<code>items[0]</code>, <code>items.filter(f)</code>, <code>WIZZ-P002</code>): compute it into a <code>let</code>. Before 1.27.0, components in rows also failed (<code>WIZZ-G004</code>).</p></div>
         </div>
         <Callout kind="note" title="Inline arrow vs. factory call on rows" body={"An each item's on: expression is evaluated once when the row is created. Write on:click={() => removeTodo(todo.id)} rather than on:click={makeHandler(todo)} so the handler reads the latest item value on click. Before 1.22.0, on: inside {#each} failed with WIZZ-G006; delegate from the parent container on older compilers."} />
+
+        <h3 id="nested-blocks" class="reveal">Nested blocks in rows</h3>
+        <p>From 1.28.0, <code>{"{#if}"}</code>/<code>{"{:else}"}</code> and <code>{"{#each}"}</code> blocks nest at any depth inside a row's root element, and they see the item variable in their tests, collections, text, handlers, and props. A nested list can iterate a field of its row through a member path, here <code>{"{#each group.items as item}"}</code>:</p>
+        <CodeBlock code={nestedSource} lang="wizz" title="Groups.wizz" />
+        <ul>
+          <li><strong>Each row owns its nested blocks.</strong> Closing a branch or removing a row releases everything it created: inner rows, listeners, and child components.</li>
+          <li><strong>Nested blocks server-render and hydrate in place</strong>: the taken branch and the inner rows arrive in the HTML and are adopted, not rebuilt.</li>
+          <li><strong>A block cannot be the row root.</strong> Keep one element (or component tag) per item and nest the blocks inside it.</li>
+        </ul>
+        <Callout kind="warn" title="Nested blocks update with their row" body={"A nested {#if} is re-tested, and a nested list re-read, only when the outer collection is assigned. A test that reads other state, such as {#if editing === item.id}, keeps its old branch until then: assign the collection after changing that state (editing = id; items = items;)."} />
+        <Callout kind="note" title="Upgrading from an earlier release" body={"Before 1.28.0, a nested {#if} or {#each} in a row failed with WIZZ-G005, and the collection had to be a bare name. 1.28.0 also fixes a formatted list that was empty at render time (whitespace on both sides of the block) failing hydration and falling back to a client render, and a nested list that reuses its row's item name ({#each item.cells as item}) throwing during server rendering."} />
 
         <h3 id="todo-demo" class="reveal">Live: keyed todo list</h3>
         <p>A keyed list with one delegated click listener, a submit handler, CSS-driven filtering, and <code>persist()</code> — add a few items and reload.</p>
