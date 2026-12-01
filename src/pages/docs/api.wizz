@@ -16,6 +16,7 @@
     { id: "on-directive", label: "on:event", depth: 3 },
     { id: "if-block", label: "{#if}", depth: 3 },
     { id: "each-block", label: "{#each}", depth: 3 },
+    { id: "wizz-slot", label: "<wizz:slot>", depth: 3 },
     { id: "wizz-head", label: "<wizz:head>", depth: 3 },
     { id: "wizz-style", label: "<wizz:style>", depth: 3 },
     { id: "modules", label: "Generated modules" },
@@ -142,6 +143,16 @@
   ];
   const eachExample = `<ul class="users">{#each users as user (user.id)}<li class={user.rowClass}><span>{user.name}</span><button on:click={() => remove(user.id)}>×</button></li>{/each}</ul>`;
 
+  const slotParams = [
+    { name: "fallback", type: "children?", desc: "Rendered when the parent passes no content between the component's tags (whitespace alone counts as none). Omit it with <wizz:slot />." }
+  ];
+  const slotExample = `<article class="card">
+  <header><h2>{title}</h2></header>
+  <wizz:slot>
+    <p>No details yet.</p>
+  </wizz:slot>
+</article>`;
+
   const headParams = [
     { name: "children", type: "<title> | <meta> | <link>", desc: "The only permitted elements. Expressions evaluate at render time; on: directives are skipped." }
   ];
@@ -165,7 +176,8 @@
   const mountParams = [
     { name: "target", type: "Node", desc: "A live DOM node; the component's root is attached to it." },
     { name: "props", type: "object = {}", desc: "Initial values for declared props." },
-    { name: "anchor", type: "Node | null = null", desc: "A child of target. The root is inserted before it; when omitted, the root is appended." }
+    { name: "anchor", type: "Node | null = null", desc: "A child of target. The root is inserted before it; when omitted, the root is appended." },
+    { name: "slot", type: "{ make } | undefined", desc: "Present only on components that declare <wizz:slot> (1.29.0+). Compiled parents pass it for content between the tags; pass nothing to render the fallback." }
   ];
   const mountExample = `import mountComponent from "/components/Counter.js";
 
@@ -189,7 +201,9 @@ const handle = hydrateComponent(document.getElementById("app"), {}, state);`;
   const hydrateRootParams = [
     { name: "rootNode", type: "Element", desc: "The exact element to adopt as the component root." },
     { name: "props", type: "object", desc: "Props for the component." },
-    { name: "state", type: "object", desc: "The component's state slice (for children: state.__wizz.components[id])." }
+    { name: "state", type: "object", desc: "The component's state slice (for children: state.__wizz.components[id])." },
+    { name: "ownerPath", type: "string?", desc: "Head owner path, passed by parents when <wizz:head> is in use." },
+    { name: "slot", type: "{ make, adopt } | undefined", desc: "Present only on components that declare <wizz:slot> (1.29.0+). The parent's slot content, adopted in place and committed only once the child's whole walk passes." }
   ];
   const hydrateRootExample = `// Used by parents during nested hydration; available on every hydratable module.
 import { hydrateRoot } from "/components/Card.hydrate.js";
@@ -198,7 +212,7 @@ const handle = hydrateRoot(cardElement, { title: "Intro" }, cardState);`;
 
   const renderParams = [
     { name: "props", type: "object = {}", desc: "Props to render with." },
-    { name: "options", type: "object = {}", desc: "Present when the component or a child declares <wizz:head>; carries the head owner path." }
+    { name: "options", type: "object = {}", desc: "Present when the component or a child declares <wizz:head> (the head owner path), or when it declares <wizz:slot> (1.29.0+: options.slot, a function returning the parent's content markup)." }
   ];
   const renderExample = `import { renderComponent } from "./dist/pages/Home.server.js";
 
@@ -264,7 +278,7 @@ const { source, sourceMap } = compileServer(componentSource, {
   const versionsExample = `const { VERSIONS } = require("./src/compiler");
 
 VERSIONS;
-// { compiler: "1.28.0", syntax: "1.8.0", output: "1.15.0" }  (frozen)`;
+// { compiler: "1.29.1", syntax: "1.9.0", output: "1.16.0" }  (frozen)`;
 
   const noParams = [];
 
@@ -326,14 +340,16 @@ export default async function handler(request) {
     ["P058", "Conditional missing its :"], ["P059", "Calling something other than a function name or method"],
     ["P060", "eval, Function, constructor, __proto__, or a timer in an expression that calls"], ["P061", "Reserved word used as a name in an expression"],
     ["P062", "Unsupported binding (property, element, input type, component tag, {#each} body, <wizz:head>)"],
-    ["P063", "Invalid binding target (not a top-level let: prop, const, member, undeclared)"], ["P064", "Binding conflicts with an explicit value / checked"]
+    ["P063", "Invalid binding target (not a top-level let: prop, const, member, undeclared)"], ["P064", "Binding conflicts with an explicit value / checked"],
+    ["P065", "A second <wizz:slot> in one template (1.29.0+)"], ["P066", "Attributes on <wizz:slot> (1.29.0+)"],
+    ["P067", "<wizz:slot> outside every element or inside an {#each} body (1.29.0+)"]
   ].map(([code, text]) => ({ code: "WIZZ-" + code, text }));
 
   const generateCodes = [
     ["G001", "Template has no root element"], ["G002", "{#each} outside a native element"],
     ["G003", "{#each} body must have one root element"], ["G004", "Retired in 1.27.0 (was: component inside {#each})"],
     ["G005", "Retired in 1.28.0 (was: nested {#if}/{#each} in an {#each} body)"], ["G006", "Retired in 1.22.0 (was: on: directive inside {#each})"],
-    ["G007", "Invalid prop attribute name"], ["G008", "Children on a component tag"],
+    ["G007", "Invalid prop attribute name"], ["G008", "Retired in 1.29.0 (was: children on a component tag)"],
     ["G009", "Component missing its id (internal pipeline guard)"], ["G010", "Component tag outside a native element"],
     ["G011", "on: directive on a component tag"], ["G012", "Event directive missing handler"],
     ["G013", "Invalid event directive"], ["G014", "Disallowed child inside <title>"],
@@ -368,7 +384,7 @@ export default async function handler(request) {
     <main id="main" class="doc-main glass" on:pointermove={trackSheen}>
       <article class="prose">
         <header>
-          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.28.0 · syntax 1.8.0 · output 1.15.0</p>
+          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.29.1 · syntax 1.9.0 · output 1.16.0</p>
           <h1 class="rise" style="--i: 1">API Reference</h1>
           <p class="lead rise" style="--i: 2">The complete public surface: what a component script can call, what a template can express, what every compiled module exports, and the compiler, router, and server entry points behind them.</p>
         </header>
@@ -386,14 +402,15 @@ export default async function handler(request) {
         <ApiEntry anchor="bind-directive" name="bind:value / bind:checked" kind="directive" origin="form elements" signature={'<input bind:value={name}>'} summary={"Two-way binding with a top-level let (1.23.0+): sugar for value={name} plus an on:input (on:change for select and checkboxes) handler that assigns name. Server-renders the value, hydrates, and writes persist() state through. Not on component tags or inside {#each} bodies, and props cannot be bound (WIZZ-P062 to WIZZ-P064)."} params={bindParams} returns="" example={bindExample} exampleLang="wizz" exampleTitle="FoodForm.wizz" />
         <ApiEntry anchor="if-block" name="{#if} … {:else} … {/if}" kind="block" origin="template" signature="{#if condition} … {:else} … {/if}" summary="Renders the matching branch and swaps branches in place when a reactive dependency of condition changes (1.22.0+), releasing the old branch's listeners, lists, and child components. A condition with no reactive dependencies renders once at mount." params={ifParams} returns="" example={ifExample} exampleTitle="branch" />
         <ApiEntry anchor="each-block" name="{#each} … {/each}" kind="block" origin="template" signature="{#each items as item (key)} <row /> {/each}" summary="Renders one root per item, inside a native parent: a native element, or an imported component (1.27.0+), which gets one instance per row, destroyed with its item and kept with its state when a keyed item moves. Elements inside the body may use on: directives with item in scope (1.22.0+). From 1.28.0, {#if} and {#each} blocks nest at any depth inside the row's root element (a block cannot be the root, WIZZ-G003), each row owns and releases its nested blocks, and the collection may be a member path such as store.items. Rows and their nested blocks update when the collection is assigned." params={eachParams} returns="" example={eachExample} exampleTitle="list" />
+        <ApiEntry anchor="wizz-slot" name="<wizz:slot>" kind="block" origin="component template" signature="<wizz:slot /> | <wizz:slot> fallback </wizz:slot>" summary="Where content passed between the component's tags renders (1.29.0+). The content compiles in the parent's scope: it reads the parent's state, runs its handlers, takes its scoped styles, and updates with it. One per template, no attributes, inside an element and not in an {#each} body (WIZZ-P065 to WIZZ-P067). Renders on the server and hydrates in place; a slot in a closed branch releases its content." params={slotParams} returns="" example={slotExample} exampleTitle="Card.wizz" />
         <ApiEntry anchor="wizz-head" name="<wizz:head>" kind="block" origin="component root" signature="<wizz:head> <title/> <meta/> <link/> </wizz:head>" summary="Per-component document metadata. Server-rendered into the head and adopted on hydration; client mounts prepend tagged nodes and destroy() releases them. Multiple titles resolve last-in-tree-wins." params={headParams} returns="" example={headExample} exampleTitle="head" />
         <ApiEntry anchor="wizz-style" name="<wizz:style>" kind="block" origin="component root" signature="<wizz:style> /* raw CSS */ </wizz:style>" summary="Component-scoped CSS. Delivered once per document in dev, adopted on hydration, refcounted on client mounts, and extracted to dist/wizz.css by wizz build, whose modules then carry no CSS. Expressions are never interpolated into CSS." params={styleParams} returns="" example={styleExample} exampleTitle="styles" />
 
         <h2 id="modules" class="reveal">Generated modules</h2>
         <p>Each component compiles to <code>Name.js</code>; server-renderable components also get <code>Name.server.js</code> and <code>Name.hydrate.js</code>. These surfaces are covered by the <strong>output</strong> version.</p>
-        <ApiEntry anchor="mount-component" name="mountComponent()" kind="default export" origin="Name.js" signature="export default function mountComponent(target: Node, props?: object, anchor?: Node | null): { setProps?(next: object): void; destroy(): void }" summary="Creates the component's DOM, attaches its root to target, runs the initial update and mount hooks, and returns a handle. setProps exists only when the component declares props." params={mountParams} returns="{ setProps?, destroy } — call destroy() exactly once." example={mountExample} exampleLang="js" exampleTitle="manual mount" />
+        <ApiEntry anchor="mount-component" name="mountComponent()" kind="default export" origin="Name.js" signature="export default function mountComponent(target: Node, props?: object, anchor?: Node | null, slot?: object): { setProps?(next: object): void; destroy(): void }" summary="Creates the component's DOM, attaches its root to target, runs the initial update and mount hooks, and returns a handle. setProps exists only when the component declares props." params={mountParams} returns="{ setProps?, destroy } — call destroy() exactly once." example={mountExample} exampleLang="js" exampleTitle="manual mount" />
         <ApiEntry anchor="hydrate-component" name="hydrateComponent()" kind="named export" origin="Name.hydrate.js" signature="hydrateComponent(target: Element, props: object, state: object): Handle" summary="Adopts server-rendered markup in place: verifies tags, data-wizz-id attributes, and text against the template, then attaches listeners. On any mismatch it warns once, clears target, and mounts fresh." params={hydrateParams} returns="The same handle shape as mountComponent()." example={hydrateExample} exampleLang="js" exampleTitle="manual hydration" />
-        <ApiEntry anchor="hydrate-root" name="hydrateRoot()" kind="named export" origin="Name.hydrate.js" signature="hydrateRoot(rootNode: Element, props: object, state: object): Handle" summary="Adopts the given node itself as the component root. Parents use it for nested hydration; a structural mismatch remounts inside the child's root without detaching the parent." params={hydrateRootParams} returns="The component handle." example={hydrateRootExample} exampleLang="js" exampleTitle="nested hydration" />
+        <ApiEntry anchor="hydrate-root" name="hydrateRoot()" kind="named export" origin="Name.hydrate.js" signature="hydrateRoot(rootNode: Element, props: object, state: object, ownerPath?: string, slot?: object): Handle" summary="Adopts the given node itself as the component root. Parents use it for nested hydration; a structural mismatch remounts inside the child's root without detaching the parent." params={hydrateRootParams} returns="The component handle." example={hydrateRootExample} exampleLang="js" exampleTitle="nested hydration" />
         <ApiEntry anchor="render-component" name="renderComponent()" kind="named export" origin="Name.server.js" signature="renderComponent(props?: object, options?: object): { html: string; head?: string; state: object }" summary="Renders escaped HTML without a DOM. Event handlers and hooks are skipped; author scripts run, so browser globals at the top level throw." params={renderParams} returns="{ html, head?, state }" example={renderExample} exampleLang="js" exampleTitle="server render" />
         <ApiEntry anchor="serialize-initial-state" name="serializeInitialState()" kind="named export" origin="Name.server.js" signature="serializeInitialState(state: object): string" summary="Serializes state into an inline application/wizz-state script with every '<' escaped. Deliver it as a sibling of the mount point, never inside it." params={serializeParams} returns="An HTML string." example={serializeExample} exampleLang="js" exampleTitle="delivery" />
 

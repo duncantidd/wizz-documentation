@@ -25,6 +25,7 @@ Before writing, refactoring, or reviewing frontend styling or architecture, you 
   ├── llms.txt                     # LLM-facing index of the docs (llmstxt.org format)
   ├── llms-full.txt                # Self-contained LLM reference: full .wizz contract, rules, codes, example
   ├── .mcp.json                    # Wizz MCP server config (compiler & project tools via WSL)
+  ├── scripts/sitemap.mjs          # Docker build step: dist/sitemap.xml from dist/runtime/routes.js and SITE_URL (default https://www.wizzjs.com)
   ├── .skills/                     # Authoritative skill guides (Wizz, CSS, JS, Design Systems, Testing)
   ├── src/
   │   ├── App.wizz                 # Root landing page (served at /)
@@ -41,7 +42,7 @@ Before writing, refactoring, or reviewing frontend styling or architecture, you 
 
 1. **Zero-Dependency Dogfooding**: The documentation site serves as both the reference manual and a live architectural proof of Wizz.js. Every interactive widget, navigation bar, search filter, and live demo on the site runs natively on Wizz.js with zero third-party runtime packages.
 2. **Compile-Time Guarantees Over Runtime Bloat**: Wizz.js enforces strict structural rules at compile time (single native root element, restricted template expressions, constrained `{#each}` loops, and static `[data-wizz-s]` attribute CSS scoping) so the browser executes minimal, predictable DOM operations without a Virtual DOM diffing engine.
-3. **Eliminating Framework Hallucinations**: AI agents frequently assume React, Vue, or Svelte idioms (such as arbitrary JS inside `{...}`, `<slot>` children, `on:` events on component tags, or arrow functions passed as props). Adhering strictly to `.skills/wizz/` and the compiler contracts below prevents `WIZZ-P###` and `WIZZ-G###` compiler errors.
+3. **Eliminating Framework Hallucinations**: AI agents frequently assume React, Vue, or Svelte idioms (such as arbitrary JS inside `{...}`, `<slot>` / named slots, `on:` events on component tags, or arrow functions passed as props). Adhering strictly to `.skills/wizz/` and the compiler contracts below prevents `WIZZ-P###` and `WIZZ-G###` compiler errors.
 
 ---
 
@@ -75,8 +76,8 @@ Consult `.skills/wizz/README.md` and its 4 sub-guides before writing `.wizz` fil
   - **Warnings**: an assignment nested in an expression or an unbraced `if` body is warning `WIZZ-G026`, and an in-place array call (`items.push(x)`) with no assignment after it is warning `WIZZ-G027` (1.26.0+). Neither updates the DOM. Builds must stay warning-free: make each assignment its own statement, brace control-flow bodies, and assign after mutating.
 - **Component Imports & Composition**:
   - Use default imports only: `import Counter from "./components/Counter.wizz";`
-  - Render imported components as **self-closing tags** inside a native DOM parent: `<Counter showReset={true} />`.
-  - **No children or slots**: Never write `<Card><p>Child</p></Card>`. Pass content via props (`<Card title="Intro" body="..." />`) or compose using native elements.
+  - Render imported components inside a native DOM parent: `<Counter showReset={true} />`.
+  - **Default slot (1.29.0+)**: `<Card><p>Child</p></Card>` renders the content where `Card.wizz` places `<wizz:slot />` (`<wizz:slot>fallback</wizz:slot>` when nothing is passed). The content stays in the parent's scope (state, handlers, scoped styles). One slot per component, no attributes on it, never outside every element or inside an `{#each}` body (`WIZZ-P065`–`WIZZ-P067`); no named slots or `<slot>`. Before 1.29.0 children were `WIZZ-G008`. Use slots on the site only while `WIZZ_VERSION` in the `Dockerfile` is 1.29.0 or later.
   - **No `on:` directives on component tags**: `on:<event>` works only on native HTML elements. Pass callback functions as props instead (`<SearchBar onSearch={handleSearch} />`). Props take template expressions, so an arrow prop (`onSearch={() => run(q)}`) is `WIZZ-P032`: pass a named function.
   - **Row components (1.27.0+)**: a component may be an `{#each}` row's root or sit inside the row element (`{#each todos as todo (todo.id)}<TodoItem todo={todo} onRemove={remove} />{/each}`). Each row owns one instance: destroyed with its item, kept with its state when a keyed item moves, reused by position in keyless lists. Pass the item and a named callback; the child calls `onRemove(todo.id)`. Use this on the site only once `WIZZ_VERSION` in the `Dockerfile` is 1.27.0 or later, since that is the compiler Render builds with.
 - **Reactivity, Props, Persistence & Lifecycle**:
