@@ -13,7 +13,7 @@ ARG WIZZ_SOURCE=release
 FROM node:22-alpine AS cli-release
 
 # Pin the CLI so a new Wizz release never changes a deploy silently.
-ARG WIZZ_VERSION=1.29.1
+ARG WIZZ_VERSION=1.30.0
 
 # The installer is a bash script that downloads and checksums the release.
 RUN apk add --no-cache bash curl
