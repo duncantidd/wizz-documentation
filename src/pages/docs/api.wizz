@@ -237,7 +237,8 @@ const body = '<div id="app">' + html + "</div>" + serializeInitialState(state);
     { name: "options.filePath", type: "string?", desc: "Qualifies errors with the path and adds a caret code frame. Always pass it for files." },
     { name: "options.hydratable", type: "boolean?", desc: "Restrict to the server-renderable surface and also export hydrateComponent / hydrateRoot." },
     { name: "options.extractedStyles", type: "boolean?", desc: "The document links the scoped CSS from a stylesheet, so the module carries none and injects no style tag. Scope attributes stay in the markup. Use the same value for every module on a page." },
-    { name: "options.diagnostics", type: "'collect'?", desc: "Return { diagnostics: [...] } records instead of throwing." }
+    { name: "options.diagnostics", type: "'collect'?", desc: "Return { diagnostics: [...] } records instead of throwing." },
+    { name: "options.quietConsole", type: "boolean?", desc: "1.31.0+. Leave out the [wizz] title and hydration-mismatch console warnings and the data-wizz-loc attributes. wizz build --compact sets it." }
   ];
   // compile() results also carry warnings (1.23.0+): see the example.
   const compileExample = `const { compile } = require("./src/compiler");
@@ -265,6 +266,7 @@ warnings[0];   // { code: "WIZZ-G026", severity: "warning", message, file, line,
     { name: "options.filePath", type: "string?", desc: "As for compile()." },
     { name: "options.extractedStyles", type: "boolean?", desc: "As for compile()." },
     { name: "options.diagnostics", type: "'collect'?", desc: "As for compile()." },
+    { name: "options.quietConsole", type: "boolean?", desc: "As for compile(); drops data-wizz-loc from rendered markup (1.31.0+)." },
     { name: "options.componentServerRenderable", type: "Record<string, true>", desc: "Import names whose own server builds compile; a missing entry rejects that tag." },
     { name: "options.componentIneligibilityReasons", type: "Record<string, string>", desc: "Child failure reasons, chained into the diagnostic as 'Underlying reason: …'." }
   ];
@@ -278,7 +280,7 @@ const { source, sourceMap } = compileServer(componentSource, {
   const versionsExample = `const { VERSIONS } = require("./src/compiler");
 
 VERSIONS;
-// { compiler: "1.30.0", syntax: "1.10.0", output: "1.17.0" }  (frozen)`;
+// { compiler: "1.31.0", syntax: "1.10.0", output: "1.18.0" }  (frozen)`;
 
   const noParams = [];
 
@@ -287,13 +289,20 @@ VERSIONS;
   const routerParams = [
     { name: "routes", type: "Record<path, () => Promise<module>>", desc: "Lazy client module loaders keyed by exact pathname." },
     { name: "hydratableRoutes", type: "Record<path, () => Promise<module>>", desc: "Optional hydratable loaders, used only for the first render." },
+    { name: "errorPage", type: "{ load, loadHydratable? } | null", desc: "1.31.0+. Loaders for src/Error.wizz, mounted with { status, message } for an unknown path (404) or a page the server answered with an error. Without it the router shows a bare Not found message." },
+    { name: "onError", type: "(error) => void", desc: "1.31.0+. Receives route and error-page failures. render() never rejects; a throwing reporter is ignored." },
     { name: "target", type: "Element", desc: "The mount point (#app)." },
     { name: "window / document", type: "Window / Document", desc: "Injected globals, which keeps the router testable." }
   ];
   const routerExample = `import { createRouter } from "/runtime/router.js";
 
-const router = createRouter({ routes, hydratableRoutes, target, window, document });
-await router.render();             // match location.pathname, hydrate or mount
+const router = createRouter({
+  routes, hydratableRoutes,
+  errorPage,                                  // 1.31.0+, from the manifest's errorModule
+  onError: (error) => console.error("[wizz] Route failed:", error),
+  target, window, document
+});
+await router.render();             // match location.pathname, hydrate or mount; never rejects
 await router.navigate("/docs");    // pushState + render
 router.destroy();                  // remove popstate listener + current page`;
 
@@ -384,7 +393,7 @@ export default async function handler(request) {
     <main id="main" class="doc-main glass" on:pointermove={trackSheen}>
       <article class="prose">
         <header>
-          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.30.0 · syntax 1.10.0 · output 1.17.0</p>
+          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.31.0 · syntax 1.10.0 · output 1.18.0</p>
           <h1 class="rise" style="--i: 1">API Reference</h1>
           <p class="lead rise" style="--i: 2">The complete public surface: what a component script can call, what a template can express, what every compiled module exports, and the compiler, router, and server entry points behind them.</p>
         </header>
@@ -416,12 +425,12 @@ export default async function handler(request) {
 
         <h2 id="compiler" class="reveal">Compiler API</h2>
         <p>Exported from <code>src/compiler</code> (CommonJS). Most applications never call it directly — <code>wizz build</code> and <code>wizz dev</code> do.</p>
-        <ApiEntry anchor="compile" name="compile()" kind="function" origin="src/compiler" signature="compile(source: string, options?: { filePath?, hydratable?, extractedStyles?, diagnostics? }): { source, payload, sourceMap, version, warnings, diagnostics? }" summary="Compiles a component to a mountable ES module. Errors are SyntaxErrors carrying a stable code, line, column, and (with filePath) a caret code frame." params={compileParams} returns="source (module text), payload (analyzed AST), sourceMap (v3 or null), version (frozen triple), warnings (WIZZ-G026 records; compileServer() does not repeat them)." example={compileExample} exampleLang="js" exampleTitle="build tooling" />
+        <ApiEntry anchor="compile" name="compile()" kind="function" origin="src/compiler" signature="compile(source: string, options?: { filePath?, hydratable?, extractedStyles?, diagnostics?, quietConsole? }): { source, payload, sourceMap, version, warnings, diagnostics? }" summary="Compiles a component to a mountable ES module. Errors are SyntaxErrors carrying a stable code, line, column, and (with filePath) a caret code frame." params={compileParams} returns="source (module text), payload (analyzed AST), sourceMap (v3 or null), version (frozen triple), warnings (WIZZ-G026 records; compileServer() does not repeat them)." example={compileExample} exampleLang="js" exampleTitle="build tooling" />
         <ApiEntry anchor="compile-server" name="compileServer()" kind="function" origin="src/compiler" signature="compileServer(source: string, options?: object): { source, payload, sourceMap: null, version }" summary="Shares the parse → analyze → assign pipeline and emits a DOM-free server module. Component tags render through each child's own server module, gated by the eligibility options." params={compileServerParams} returns="The same shape as compile(), with sourceMap always null." example={compileServerExample} exampleLang="js" exampleTitle="server target" />
         <ApiEntry anchor="versions" name="VERSIONS" kind="constant" origin="src/compiler" signature="VERSIONS: Readonly<{ compiler: string; syntax: string; output: string }>" summary="The frozen compatibility triple, also stamped on the first line of every generated module and printed by wizz --version." params={noParams} returns="" example={versionsExample} exampleLang="js" exampleTitle="versions" />
 
         <h2 id="runtime" class="reveal">Runtime</h2>
-        <ApiEntry anchor="create-router" name="createRouter()" kind="function" origin="runtime/router.js" signature="createRouter({ routes, hydratableRoutes?, target, window, document }): { render(), navigate(pathname), destroy() }" summary="The client router used by runtime/main.js. Exact pathname matching, first-render hydration, lazy imports, race-safe renders, and a popstate listener." params={routerParams} returns="{ render(): Promise, navigate(pathname): Promise, destroy(): void }" example={routerExample} exampleLang="js" exampleTitle="custom entry" />
+        <ApiEntry anchor="create-router" name="createRouter()" kind="function" origin="runtime/router.js" signature="createRouter({ routes, hydratableRoutes?, errorPage?, onError?, target, window, document }): { render(), navigate(pathname), destroy() }" summary="The client router used by runtime/main.js. Exact pathname matching, first-render hydration, lazy imports, race-safe renders, a popstate listener, and (1.31.0+) an error page for unknown paths." params={routerParams} returns="{ render(): Promise (never rejects), navigate(pathname): Promise, destroy(): void }" example={routerExample} exampleLang="js" exampleTitle="custom entry" />
         <ApiEntry anchor="api-handler" name="handler(request)" kind="default export" origin="src/server/api/*.js" signature="export default async function handler(request: Readonly<Request>): unknown" summary="Server-side route handler. Plain value → 200 JSON, string → text, undefined → 204, { status, headers, body } → full control, throw → fixed 500." params={handlerParams} returns="See the return-value table in Server APIs & SSR." example={handlerExample} exampleLang="js" exampleTitle="src/server/api/health.js" />
 
         <h2 id="diagnostics" class="reveal">Diagnostic codes</h2>

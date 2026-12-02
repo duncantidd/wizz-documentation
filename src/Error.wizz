@@ -1,0 +1,85 @@
+<script>
+  // The site's error page (Wizz 1.31.0+). wizz dev and dist/server.mjs render
+  // it for unknown paths with a 404 and for failed requests with a 500, and
+  // the router mounts it in the browser. message is fixed text from the
+  // framework, never the failure's detail.
+  import TopNav from "./components/TopNav.wizz";
+
+  export let status = 404;
+  export let message = "Page not found";
+</script>
+
+<wizz:head>
+  <title>{status} — Wizz.js Docs</title>
+  <meta name="robots" content="noindex">
+</wizz:head>
+
+<div class="error-page">
+  <TopNav section="home" />
+
+  <main id="main" class="body" aria-labelledby="error-title">
+    <p class="rise status" style="--i: 0">{status}</p>
+    <h1 id="error-title" class="rise title" style="--i: 1">{message}</h1>
+    {#if status === 404}
+      <p class="rise lede" style="--i: 2">There is no page at this address. It may have moved, or the link may be mistyped.</p>
+    {:else}
+      <p class="rise lede" style="--i: 2">Something went wrong on our side. Try again in a moment.</p>
+    {/if}
+    <div class="rise cta" style="--i: 3">
+      <a class="btn btn-primary" href="/docs/getting-started">Read the docs <span class="icon icon-arrow" aria-hidden="true"></span></a>
+      <a class="btn" href="/">Home</a>
+    </div>
+  </main>
+</div>
+
+<wizz:style>
+  .error-page {
+    min-block-size: 100dvh;
+  }
+
+  .body {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    max-inline-size: 44rem;
+    margin-inline: auto;
+    padding: clamp(5rem, 16vw, 10rem) 1.5rem 4rem;
+    text-align: center;
+  }
+
+  .status {
+    margin: 0;
+    background: linear-gradient(120deg, var(--cyan), var(--accent), var(--amber));
+    background-clip: text;
+    color: transparent;
+    font-size: clamp(4.5rem, 3rem + 8vw, 9rem);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .title {
+    margin: 0;
+    font-size: clamp(1.8rem, 1.3rem + 2vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .lede {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 1.1rem;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-block-start: 1rem;
+  }
+</wizz:style>

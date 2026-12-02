@@ -1,6 +1,6 @@
 # Wizz.js
 
-> Wizz.js is a zero-dependency, full-stack JavaScript framework. Single-file `.wizz` components compile ahead of time to plain DOM creation/update code and statically scoped CSS. Pages server-render by default and hydrate in the browser, with no Virtual DOM, no npm runtime packages, and built-in server API routes. Current version: compiler 1.30.0, syntax 1.10.0, output 1.17.0.
+> Wizz.js is a zero-dependency, full-stack JavaScript framework. Single-file `.wizz` components compile ahead of time to plain DOM creation/update code and statically scoped CSS. Pages server-render by default and hydrate in the browser, with no Virtual DOM, no npm runtime packages, and built-in server API routes. Current version: compiler 1.31.0, syntax 1.10.0, output 1.18.0.
 
 Wizz.js is not React, Vue, or Svelte, and most idioms from those frameworks fail to compile. Before writing a `.wizz` file, read [the full reference](/llms-full.txt). The rules that trip agents up most:
 
@@ -24,13 +24,13 @@ Wizz.js is not React, Vue, or Svelte, and most idioms from those frameworks fail
 
 - [Components & Templating](/docs/components): Component anatomy, the template expression grammar, dynamic attributes, props, composition, scoped styles, `<wizz:head>`, lifecycle, and the rules the compiler enforces.
 - [State & Reactivity](/docs/reactivity): Reactive `let`, microtask batching, which mutations are tracked, arrays and objects (`items = items`, WIZZ-G027), events, keyed and keyless `{#each}`, `{#if}`, `persist()`, derived-value and cleanup patterns.
-- [Routing & Navigation](/docs/routing): File-system routes, the route manifest, the client router, links, view transitions, query parameters, guards and redirects.
-- [Server APIs & SSR](/docs/server): `src/server/api/*.js` handlers, the request context, return values, `.env.server` secrets, server rendering eligibility, deploying with the node adapter.
+- [Routing & Navigation](/docs/routing): File-system routes, the route manifest, the client router, links, view transitions, query parameters, guards and redirects, and the `src/Error.wizz` error page for 404 and 500 answers (1.31.0+).
+- [Server APIs & SSR](/docs/server): `src/server/api/*.js` handlers, the request context, return values, `.env.server` secrets, server rendering eligibility, deploying with the node adapter, error-page status codes (1.31.0+).
 
 ## Reference
 
 - [API Reference](/docs/api): Script globals, template directives, generated module exports, compiler API, router, handler contract, and the full `WIZZ-P`/`WIZZ-G` diagnostic code catalog.
-- [CLI](/docs/cli): `wizz init` (`--sample`/`--bare`, 1.24.0+), `dev`, `build` (`--json`, `--adapter node`, `--compact` 1.25.0+), `mcp`, `update`, `install-vscode-extension`, `--version`.
+- [CLI](/docs/cli): `wizz init` (`--sample`/`--bare`, 1.24.0+), `dev`, `build` (`--json`, `--adapter node`, `--compact` 1.25.0+, with a quiet browser console from 1.31.0), static files in `public/` (1.31.0+), `mcp`, `update`, `install-vscode-extension`, `--version`.
 - [MCP Server](/docs/mcp): The six tools `wizz mcp` exposes to AI agents, the recommended agent loop, and the security model.
 
 ## Optional

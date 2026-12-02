@@ -50,7 +50,7 @@
   const overviewOut = `{
   "root": "/mnt/c/Users/dunca/Develop/wizz-documentation",
   "inputDirectory": "src",
-  "versions": { "compiler": "1.30.0", "syntax": "1.10.0", "output": "1.17.0" },
+  "versions": { "compiler": "1.31.0", "syntax": "1.10.0", "output": "1.18.0" },
   "documentShell": true,
   "distPresent": true,
   "adapters": ["node"],
@@ -59,6 +59,13 @@
     { "file": "pages/docs/routing.wizz", "route": "/docs/routing" }
   ],
   "apiRoutes": [{ "routePath": "/api/greet", "filePath": "server/api/greet.js" }],
+  "errorPage": "Error.wizz",          // 1.31.0 and later; null without src/Error.wizz
+  "publicFiles": {                    // 1.31.0 and later; null without public/
+    "directory": "public",
+    "files": ["favicon.svg"],
+    "skipped": [],                    // dotfiles and escaping symlinks, with a reason
+    "refused": []                     // any entry here fails wizz build
+  },
   "templateLimits": [                 // 1.17.1 and later, one row per area
     {
       "area": "\`{#if}\`",
@@ -144,7 +151,7 @@
           <table>
             <thead><tr><th>Tool</th><th>Writes?</th><th>What it does</th></tr></thead>
             <tbody>
-              <tr><td><a href="#project-overview"><code>project_overview</code></a></td><td>No</td><td>Components and routes, API routes, shell, build output, adapters, version triple, template limits</td></tr>
+              <tr><td><a href="#project-overview"><code>project_overview</code></a></td><td>No</td><td>Components and routes, API routes, error page, public files, shell, build output, adapters, version triple, template limits</td></tr>
               <tr><td><a href="#component-diagnostics"><code>component_diagnostics</code></a></td><td>No</td><td>Compile a file, inline source, or everything into structured records</td></tr>
               <tr><td><a href="#build-project"><code>build_project</code></a></td><td>dist/ only</td><td>Run the build and return the JSON envelope</td></tr>
               <tr><td><a href="#language-contract"><code>language_contract</code></a></td><td>No</td><td>The <code>.wizz</code> language contract, diagnostic catalog, and template-limits table</td></tr>
@@ -156,6 +163,7 @@
 
         <h3 id="project-overview" class="reveal">project_overview</h3>
         <p>Surveys the application. Start every session here. From compiler 1.17.1 the result also carries the template-language limits — a one-line-per-area summary in the text and the full rows in <code>templateLimits</code> — so an agent knows them before it writes its first component.</p>
+        <p>From compiler 1.31.0 it also reports <code>errorPage</code>, the <a href="/docs/routing#error-page"><code>src/Error.wizz</code></a> file or <code>null</code>, and <code>publicFiles</code>, the <a href="/docs/cli#public"><code>public/</code></a> files a build would copy, the entries it would skip, and any it would refuse. A refused file fails <code>wizz build</code>, so fix those before building.</p>
         <div class="grid-2">
           <CodeBlock code={overviewIn} lang="json" title="arguments" />
           <CodeBlock code={overviewOut} lang="json" title="structured result (this site)" />

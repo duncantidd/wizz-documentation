@@ -19,7 +19,7 @@ Builds the project, serves it at http://localhost:3000, and watches src/**/*.wiz
 
     wizz build
 
-Writes the production build to dist/: compiled component modules, the copied runtime, and the extracted styles, self-contained for static deployment. dist/ is disposable generated output — everything you edit lives in index.html, App.css, and src/**/*.wizz.
+Writes the production build to dist/: compiled component modules, the copied runtime, and the extracted styles, self-contained for static deployment. dist/ is disposable generated output — everything you edit lives in index.html, App.css, public/, and src/**/*.wizz.
 
 ## Docker build
 
@@ -49,8 +49,10 @@ A local build only proves the site is ready: Render still uses the pinned releas
 
     index.html                   Document shell
     App.css                      Global design tokens and landing-page layout
+    public/favicon.svg           Static file copied to dist/ (served at /favicon.svg)
     scripts/sitemap.mjs          Writes dist/sitemap.xml from the route manifest (needs SITE_URL)
     src/App.wizz                 Landing page (served at /)
+    src/Error.wizz               Error page for unknown paths (404) and failures (500)
     src/pages/Home.wizz          Routed page (served at /home)
     src/components/Counter.wizz  Imported component with persistent state
     src/components/Card.wizz     Imported component

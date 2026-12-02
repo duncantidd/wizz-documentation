@@ -63,6 +63,7 @@
     ["Routing", "Navigation & links", "/docs/routing#navigation", "navigate pushState popstate"],
     ["Routing", "Page transitions", "/docs/routing#transitions", "view transitions"],
     ["Routing", "Guards & redirects", "/docs/routing#guards", "auth onMount"],
+    ["Routing", "The error page", "/docs/routing#error-page", "404 500 Error.wizz not found status"],
     ["Server & SSR", "Server API routes", "/docs/server#api-routes", "src/server/api handler"],
     ["Server & SSR", "Request context", "/docs/server#request", "frozen request json query"],
     ["Server & SSR", "Secrets & .env.server", "/docs/server#secrets", "env keys"],
@@ -79,7 +80,8 @@
     ["API Reference", "Diagnostic codes", "/docs/api#diagnostics", "WIZZ-P WIZZ-G errors"],
     ["CLI", "CLI overview", "/docs/cli", "commands"],
     ["CLI", "wizz build --json", "/docs/cli#build", "diagnostics envelope"],
-    ["CLI", "wizz build --compact", "/docs/cli#compact", "minify production source maps"],
+    ["CLI", "wizz build --compact", "/docs/cli#compact", "minify production source maps quiet console warnings"],
+    ["CLI", "Static files (public/)", "/docs/cli#public", "favicon robots static assets public"],
     ["CLI", "wizz update", "/docs/cli#update", "upgrade"],
     ["MCP", "MCP server overview", "/docs/mcp", "agents model context protocol"],
     ["MCP", "MCP tools", "/docs/mcp#tools", "project_overview component_diagnostics"],
@@ -274,7 +276,7 @@
     <a class="brand" href="/" aria-label="Wizz.js home">
       <span class="mark" aria-hidden="true">W</span>
       <span class="word">Wizz<span class="dot">.js</span></span>
-      <span class="ver">1.30</span>
+      <span class="ver">1.31</span>
     </a>
     <ul class="links">{#each links as link (link.id)}<li><a class={link.linkClass} href={link.href} aria-current={link.current}>{link.label}</a></li>{/each}</ul>
     <div class="actions">
