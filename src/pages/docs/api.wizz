@@ -280,7 +280,7 @@ const { source, sourceMap } = compileServer(componentSource, {
   const versionsExample = `const { VERSIONS } = require("./src/compiler");
 
 VERSIONS;
-// { compiler: "1.31.0", syntax: "1.10.0", output: "1.18.0" }  (frozen)`;
+// { compiler: "1.31.1", syntax: "1.10.1", output: "1.18.0" }  (frozen)`;
 
   const noParams = [];
 
@@ -351,7 +351,8 @@ export default async function handler(request) {
     ["P062", "Unsupported binding (property, element, input type, component tag, {#each} body, <wizz:head>)"],
     ["P063", "Invalid binding target (not a top-level let: prop, const, member, undeclared)"], ["P064", "Binding conflicts with an explicit value / checked"],
     ["P065", "A second <wizz:slot> in one template (1.29.0+)"], ["P066", "Attributes on <wizz:slot> (1.29.0+)"],
-    ["P067", "<wizz:slot> outside every element or inside an {#each} body (1.29.0+)"]
+    ["P067", "<wizz:slot> outside every element or inside an {#each} body (1.29.0+)"],
+    ["P068", "A component name imported more than once (1.31.1+)"]
   ].map(([code, text]) => ({ code: "WIZZ-" + code, text }));
 
   const generateCodes = [
@@ -393,7 +394,7 @@ export default async function handler(request) {
     <main id="main" class="doc-main glass" on:pointermove={trackSheen}>
       <article class="prose">
         <header>
-          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.31.0 · syntax 1.10.0 · output 1.18.0</p>
+          <p class="eyebrow rise" style="--i: 0">Reference · compiler 1.31.1 · syntax 1.10.1 · output 1.18.0</p>
           <h1 class="rise" style="--i: 1">API Reference</h1>
           <p class="lead rise" style="--i: 2">The complete public surface: what a component script can call, what a template can express, what every compiled module exports, and the compiler, router, and server entry points behind them.</p>
         </header>

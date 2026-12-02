@@ -23,12 +23,12 @@
     { id: "rules", label: "Rules the compiler enforces" }
   ];
 
-  // Sample import lines are written as ${"import"}: the compiler's component
-  // import extractor is not string-aware and would otherwise turn an import
-  // inside this template literal into a real module import.
+  // Sample import lines are plain text from Wizz 1.31.1: only real import
+  // statements are lifted, so the lines inside these template literals stay
+  // samples. Keep WIZZ_VERSION at 1.31.1 or later while they are written so.
   const anatomySource = `<script>
   // 1. Optional script: imports, props, state, handlers, hooks.
-  ${"import"} Avatar from "./Avatar.wizz";
+  import Avatar from "./Avatar.wizz";
 
   export let user;               // prop (read-only here)
   let expanded = false;          // reactive state
@@ -98,7 +98,7 @@
 <p>Hello {name}, clicked {count} times</p>`;
 
   const parentSource = `<script>
-  ${"import"} Greeting from "./components/Greeting.wizz";
+  import Greeting from "./components/Greeting.wizz";
   let clicks = 0;
 
   function click() {
@@ -112,7 +112,7 @@
 </main>`;
 
   const meterParent = `<script>
-  ${"import"} Meter from "./Meter.wizz";
+  import Meter from "./Meter.wizz";
 
   let level = 40;
 <\/script>
@@ -128,7 +128,7 @@
 </div>`;
 
   const callbackSource = `<script>
-  ${"import"} SearchBar from "./SearchBar.wizz";
+  import SearchBar from "./SearchBar.wizz";
   let query = "";
 
   // Children talk to parents through callback props:
@@ -142,7 +142,7 @@
 </div>`;
 
   const rowListSource = `<script>
-  ${"import"} TodoItem from "./TodoItem.wizz";
+  import TodoItem from "./TodoItem.wizz";
   let todos = [{ id: 1, text: "Write docs", done: false }];
 
   function toggle(id) {
@@ -189,7 +189,7 @@
 </div>`;
 
   const slotPageSource = `<script>
-  ${"import"} Layout from "./Layout.wizz";
+  import Layout from "./Layout.wizz";
 
   let count = 0;
   function bump() {
@@ -205,7 +205,7 @@
 </div>`;
 
   const rootPageSource = `<script>
-  ${"import"} Layout from "./Layout.wizz";
+  import Layout from "./Layout.wizz";
 
   let count = 0;
   function bump() {
@@ -339,6 +339,8 @@ handle.destroy();                     // call exactly once`;
         <h2 id="composition" class="reveal">Composition & imports</h2>
         <p>Import components with a <strong>default import</strong> of a relative <code>.wizz</code> path and render them as tags inside a native element, as an <code>{"{#each}"}</code> row, or as the template root (1.30.0+): self-closing, or wrapping content for the child's slot (1.29.0+). The build rewrites the import to the compiled <code>.js</code> path.</p>
         <ul>
+          <li><strong>One import per line, with nothing after it.</strong> The compiler lifts only a line that holds a single import. A trailing comment or a second import on the same line is left in the script, and the built page fails to load even though <code>wizz build</code> succeeds (tracked as <a href="https://github.com/duncantidd/wizz.js/issues/130">#130</a>). Put comments on the line above.</li>
+          <li><strong>Only real import statements count</strong> (1.31.1+). An import-shaped line inside a string, a template literal (a code sample, say), or a comment is left alone. Before 1.31.1 such a line was lifted as a real import, and beside a real import of the same name the page failed to load. Importing one name twice is <code>WIZZ-P068</code>.</li>
           <li><strong>Content between the tags fills the child's <code>{"<wizz:slot>"}</code></strong> (1.29.0+) — see <a href="#slots">Slots</a>. Before 1.29.0, children on a component tag were <code>WIZZ-G008</code>.</li>
           <li><strong>No <code>on:</code> directives on component tags</strong> — pass a callback prop instead.</li>
           <li><strong>Components work inside {"{#each}"}</strong> (1.27.0+), as the row's root or inside it — see below.</li>
@@ -417,6 +419,8 @@ handle.destroy();                     // call exactly once`;
               <tr><td>No plain <code>{"<style>"}</code></td><td>Use <code>{"<wizz:style>"}</code></td><td><code>WIZZ-P020</code></td></tr>
               <tr><td>One <code>{"<wizz:slot>"}</code> per component, without attributes</td><td>Pass extra regions as props</td><td><code>WIZZ-P065</code> / <code>P066</code></td></tr>
               <tr><td><code>{"<wizz:slot>"}</code> inside an element, not in an {"{#each}"} body</td><td>Move the slot into the root element, outside the list</td><td><code>WIZZ-P067</code></td></tr>
+              <tr><td>Each <code>.wizz</code> import alone on its line, with nothing after it, not even a comment</td><td>One import per line; put comments on the line above</td><td><code>WIZZ-G016</code></td></tr>
+              <tr><td>A component name is imported once (1.31.1+)</td><td>Remove the second import, or import the other file under another name</td><td><code>WIZZ-P068</code></td></tr>
               <tr><td>No <code>on:</code> on component tags</td><td>Pass a callback prop</td><td><code>WIZZ-G011</code></td></tr>
               <tr><td>Props are read-only</td><td>Copy into a local <code>let</code></td><td><code>WIZZ-G015</code></td></tr>
               <tr><td>No indexing, <code>==</code>, <code>??</code>, <code>?.</code>, or arrow functions in <code>{"{...}"}</code></td><td>Compute in the script, or call a script function</td><td><code>WIZZ-P033</code></td></tr>
