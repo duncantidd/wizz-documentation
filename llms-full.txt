@@ -2,7 +2,7 @@
 
 > Wizz.js is a zero-dependency, full-stack JavaScript framework. Single-file `.wizz` components compile ahead of time to plain DOM creation/update code and statically scoped CSS. Pages server-render by default and hydrate in the browser, with no Virtual DOM, no npm runtime packages, and built-in server API routes.
 
-Versions covered: compiler 1.30.0, syntax 1.10.0, output 1.17.0 (`wizz --version`).
+Versions covered: compiler 1.31.0, syntax 1.10.0, output 1.18.0 (`wizz --version`).
 Human-readable docs: /docs/getting-started. Index: /llms.txt. Source: https://github.com/duncantidd/wizz.js
 
 Wizz.js is NOT React, Vue, or Svelte. Its template grammar is deliberately tiny and statically analyzable, and the compiler rejects most idioms from other frameworks with a stable diagnostic code. When in doubt, compute it in `<script>` and reference the result by name.
@@ -25,16 +25,18 @@ The CLI installs to `~/.local/share/wizz` with a launcher in `~/.local/bin`. Not
 my-app/
 ├── index.html                 # Document shell: <div id="app"></div> + /runtime/main.js
 ├── App.css                    # Global tokens, reset, layout
+├── public/favicon.svg         # Copied to dist/ as /favicon.svg (1.31.0+)
 └── src/
     ├── App.wizz               # Landing page → /
+    ├── Error.wizz             # Error page for 404/500 answers (1.31.0+, sample only)
     ├── pages/Home.wizz        # Routed page → /home
     ├── components/Card.wizz   # Imported component (also Counter, Layout, TodoItem)
     └── server/api/health.js   # Server handler → /api/health
 ```
 
-That is the sample project. From 1.24.0, on a terminal, `wizz init` first asks `Bootstrap with sample code? [Y/n]`; answering `n` (or passing `--bare`) writes a bare project instead: `index.html` with no stylesheet link, a placeholder `src/App.wizz`, and a `README.md`, with no `App.css`, components, pages, or API handler. Without a terminal (CI, pipes, agent shells) or with `--json`, init never asks and writes the sample project; pass `--bare` to get the bare one.
+That is the sample project. From 1.24.0, on a terminal, `wizz init` first asks `Bootstrap with sample code? [Y/n]`; answering `n` (or passing `--bare`) writes a bare project instead: `index.html` with no stylesheet link, a placeholder `src/App.wizz`, and a `README.md`, with no `App.css`, components, pages, error page, or API handler. Both kinds get `public/favicon.svg` and a matching `<link rel="icon">` in `index.html` (1.31.0+). Without a terminal (CI, pipes, agent shells) or with `--json`, init never asks and writes the sample project; pass `--bare` to get the bare one.
 
-You edit `index.html`, `App.css`, `src/**/*.wizz`, and `src/server/api/*.js`. `dist/` is generated and disposable: never edit it.
+You edit `index.html`, `App.css`, `public/**` (1.31.0+), `src/**/*.wizz`, and `src/server/api/*.js`. `dist/` is generated and disposable: never edit it.
 
 ---
 
@@ -596,7 +598,42 @@ src/pages/docs/getting-started.wizz  ->  /docs/getting-started
 - Reserved prefixes: `/api`, `/runtime`, `/server`. Route collisions fail the build.
 - Links are ordinary `<a href>` document navigations; the server renders the next page and the router hydrates it. Cross-document View Transitions (`@view-transition { navigation: auto; }`) work with no JavaScript.
 - No router guard hook: protect data in server handlers and redirect from the page in `onMount`.
-- Unmatched paths render `<main>Not found</main>`. Unmatched `/api/*` paths answer 404 JSON.
+- Unmatched `/api/*` paths answer 404 JSON. Without an error page, other unmatched paths get the shell with 200 and the router renders `<main>Not found</main>`.
+
+### The error page (1.31.0+)
+
+An optional `src/Error.wizz` (exact name, directly in `src/`, never a route; `src/pages/error.wizz` stays `/error`) is rendered by `wizz dev` and `dist/server.mjs` with a real status and mounted by the router in the browser. It receives `status` (404 or 500) and `message`, which is always the fixed text `"Page not found"` or `"Something went wrong"`, never the error detail (that goes to the server log only).
+
+```html
+<script>
+  export let status = 404;
+  export let message = "Page not found";
+</script>
+
+<wizz:head>
+  <title>{status} — My site</title>
+  <meta name="robots" content="noindex">
+</wizz:head>
+
+<main class="error">
+  <h1>{message}</h1>
+  {#if status === 404}
+    <a href="/">Back to the home page</a>
+  {:else}
+    <p>Try again in a moment.</p>
+  {/if}
+</main>
+```
+
+| Situation | Without `Error.wizz` | With `Error.wizz` |
+| --- | --- | --- |
+| Extensionless path matching no page | Shell with 200, router shows `Not found` | 404 with the error page, server-rendered and hydrated |
+| Request that fails outright | 500 plain text `Internal server error` | 500 with the error page |
+| Route module fails to import or mount (browser) | Bare `Something went wrong` | Error page mounted with status 500 |
+| Page not server-renderable, or its server render throws | Shell with 200 | Unchanged |
+| Unmatched `/api/**`, missing assets | 404 JSON / plain-text 404 | Unchanged |
+
+The error page is an ordinary component (root `<Layout>`, `<wizz:head>`, scoped styles); branch on `status` with `{#if}`, there are no per-status files. It is never retried: if it fails, a 500 answers plain text and a 404 answers the shell with status 404. Its state script carries `data-wizz-status`, so the router adopts it even on a registered path. The generated `main.js` passes `errorPage` (from the manifest's `errorModule`) and `onError` (logging `[wizz] Route failed:`) to `createRouter`; `router.render()` never rejects.
 
 ---
 
@@ -635,7 +672,7 @@ Secrets go in a gitignored `.env.server` at the project root (`KEY=VALUE` lines)
 
 Pages server-render by default. The server calls the page's `renderComponent()`, puts the HTML in `#app`, places an `application/wizz-state` script beside it, and the router hydrates instead of re-rendering. On any hydration mismatch it warns once and remounts cleanly.
 
-Server-renderable: static markup, text and attribute expressions, props, the initially taken `{#if}` branch, `{#each}` lists, including `{#if}`/`{#each}` blocks nested in rows (1.28.0+: the taken branch and the inner rows), and imported components, including row components in `{#each}` (1.27.0+) content passed to a child's `<wizz:slot>` (1.29.0+), and a component tag at the template root (1.30.0+; recursively, if each child is renderable). Event handlers and lifecycle hooks are client-only. Author scripts run on the server, so reading browser globals at the top level of a script breaks SSR: use `onMount`.
+Server-renderable: static markup, text and attribute expressions, props, the initially taken `{#if}` branch, `{#each}` lists, including `{#if}`/`{#each}` blocks nested in rows (1.28.0+: the taken branch and the inner rows), and imported components, including row components in `{#each}` (1.27.0+) content passed to a child's `<wizz:slot>` (1.29.0+), and a component tag at the template root (1.30.0+; recursively, if each child is renderable). Event handlers and lifecycle hooks are client-only. `src/Error.wizz` (1.31.0+) server-renders for 404 and 500 answers (see section 13). Author scripts run on the server, so reading browser globals at the top level of a script breaks SSR: use `onMount`.
 
 Fixed in 1.28.0: a formatted list (`<ul>`, newline, `{#each}`...`{/each}`, newline, `</ul>`) that was empty at render time failed hydration and fell back to a client render, as did consecutive empty lists between text; and a nested list reusing its row's item name (`{#each item.cells as item}`) threw during server rendering. On an older compiler, keep whitespace off at least one side of a list that can be empty.
 
@@ -656,10 +693,11 @@ wizz --version
 ```
 
 - `wizz init` (1.24.0+) asks `Bootstrap with sample code? [Y/n]` only when stdin is a TTY and neither `--json`, `--sample`, nor `--bare` is given. Enter/`y`/`yes` → sample, `n`/`no` → bare, anything else re-asks; Ctrl+C (exit 130) or EOF (exit 1) writes nothing. `--sample` and `--bare` are mutually exclusive. It refuses a non-empty directory without `--force` and never overwrites a file.
-- `wizz build` compiles every file (continuing past failures), writes route/API manifests, copies the runtime, `index.html`, `App.css`, and `src/server/`, and extracts styles to `dist/wizz.css`. Non-zero exit on any failure.
+- `wizz build` compiles every file (continuing past failures), writes route/API manifests, copies the runtime, `index.html`, `App.css`, `src/server/`, and `public/` (1.31.0+), and extracts styles to `dist/wizz.css`. Non-zero exit on any failure.
 - `wizz build --json` prints a `wizz-build-diagnostics@1` envelope: `{ format, ok, diagnostics: [{ code, severity, message, file, line, column }], files: [{ file, serverRenderable }] }`.
 - `wizz build --adapter node` adds `dist/server.mjs`, a standalone SSR + API host (`node dist/server.mjs`, default port 8080, `PORT` env).
-- `wizz build --compact` (1.25.0+) removes comments and insignificant whitespace from every emitted artifact (component modules, `dist/runtime/**`, manifests, `wizz.css`, `App.css`, `index.html`, and `server.mjs` with `--adapter node`) without renaming or rewriting anything, so behavior is identical. It writes no source maps (and removes stale ones), leaves `dist/server/**` handlers as written, fails with file/line/column on an unterminated string or comment in a `<script>`/`<wizz:style>` block, `App.css`, or `index.html`, and adds `"compact": true` to the `--json` envelope. At most once, `build` only. Use a normal build to debug.
+- `wizz build --compact` (1.25.0+) removes comments and insignificant whitespace from every emitted artifact (component modules, `dist/runtime/**`, manifests, `wizz.css`, `App.css`, `index.html`, and `server.mjs` with `--adapter node`) without renaming or rewriting anything, so behavior is identical. From 1.31.0 it also sets the `quietConsole` compile option: generated modules drop the `[wizz]` duplicate-title and hydration-mismatch console warnings and the `data-wizz-loc` attributes (the behaviour they report still happens); the runtime `[wizz] Route failed:` report and server logs stay. It writes no source maps (and removes stale ones), leaves `dist/server/**` handlers and `public/` copies as written, fails with file/line/column on an unterminated string or comment in a `<script>`/`<wizz:style>` block, `App.css`, or `index.html`, and adds `"compact": true` to the `--json` envelope. At most once, `build` only. Use a normal build to debug.
+- `public/` (1.31.0+): files in a `public/` directory beside `index.html` are copied byte for byte into the `dist/` root (`public/favicon.svg` → `/favicon.svg`); `wizz dev` serves them from source. A public path the build writes or reserves fails the build and copies nothing, compared case-insensitively as a file or directory: root `index.html`, `App.css`, `wizz.css`, `package.json`, `server.mjs`; `runtime`, `components`, `pages`, `api`, `_wizz`, `server`; compiled modules, source maps, and their directories; and page routes (`public/home` vs `/home`). Dotfiles, dot-directories, and symlinks resolving outside `public/` (or to a dot entry) are skipped. An output directory that overlaps `public/` is refused. No `index.html` shell, no public copy. Deleted public files stay in `dist/` until it is deleted.
 
 ---
 
@@ -669,7 +707,7 @@ A zero-dependency MCP server over stdio. Register it with `{ "command": "wizz", 
 
 | Tool | Writes? | Purpose |
 | --- | --- | --- |
-| `project_overview` | No | Components, routes, API routes, versions, and the template-limits summary. Start here. |
+| `project_overview` | No | Components, routes, API routes, error page, public files, versions, and the template-limits summary. Start here. |
 | `language_contract` | No | The `.wizz` language contract, diagnostic catalog, and the template-limits table with working patterns. |
 | `component_diagnostics` | No | Compile a file, inline source, or everything into structured records. |
 | `create_or_update_component` | Yes (needs `--allow-write`) | Write a `.wizz` file only if it compiles. |
@@ -679,6 +717,8 @@ A zero-dependency MCP server over stdio. Register it with `{ "command": "wizz", 
 Recommended loop: `project_overview` → `language_contract` → draft and check with `component_diagnostics` (inline `source`) → fix by switching on the diagnostic `code` and line/column → write with `create_or_update_component` → verify with `build_project`.
 
 From compiler 1.17.1 both `project_overview` and `language_contract` return the template-language limits table: one row per area (expressions, `{#if}`, `{#each}` collection and body, dynamic attributes, quoted values, event handlers, component tags) with what is supported, the limit, how it fails (a diagnostic code, or "Silent" when it compiles but does not update), and the working pattern. It is plain text and also `structuredContent.templateLimits`, an array of `{ area, supported, limit, failure, workaround }`. Rows marked Silent are the ones to design around before writing code, because the compiler will not flag them.
+
+From compiler 1.31.0 `project_overview` also returns `errorPage` (`"Error.wizz"` or `null`) and `publicFiles` (`null`, or `{ directory, files, skipped: [{ file, reason }], refused: [{ file, reason }] }`). Any refused entry fails `wizz build`.
 
 ---
 

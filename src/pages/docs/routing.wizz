@@ -14,7 +14,9 @@
     { id: "transitions", label: "Page transitions" },
     { id: "params", label: "Parameters & query strings" },
     { id: "guards", label: "Guards & redirects" },
-    { id: "not-found", label: "Not found" }
+    { id: "error-page", label: "The error page" },
+    { id: "error-statuses", label: "Statuses & fallbacks", depth: 3 },
+    { id: "not-found", label: "Without an error page", depth: 3 }
   ];
 
   const routesText = `src/App.wizz                   ->  /
@@ -33,11 +35,19 @@ export const pageModules = [
     "serverModulePath": "../pages/docs/routing.server.js",
     "hydratableModulePath": "../pages/docs/routing.hydrate.js"
   }
-];`;
+];
+
+// 1.31.0+: the error page (src/Error.wizz), or null without one.
+export const errorModule = {
+  "filePath": "Error.wizz",
+  "modulePath": "../Error.js",
+  "serverModulePath": "../Error.server.js",
+  "hydratableModulePath": "../Error.hydrate.js"
+};`;
 
   const mainSource = `// dist/runtime/main.js (copied from the Wizz runtime)
 import { createRouter } from "./router.js";
-import { pageModules } from "./routes.js";
+import { pageModules, errorModule } from "./routes.js";
 
 const target = document.getElementById("app");
 
@@ -49,9 +59,43 @@ const hydratableRoutes = Object.fromEntries(
     .filter(({ hydratableModulePath }) => hydratableModulePath)
     .map(({ routePath, hydratableModulePath }) => [routePath, () => import(hydratableModulePath)])
 );
+const errorPage = errorModule
+  ? {
+      load: () => import(errorModule.modulePath),
+      loadHydratable: errorModule.hydratableModulePath ? () => import(errorModule.hydratableModulePath) : null
+    }
+  : null;
 
-const router = createRouter({ routes, hydratableRoutes, target, window, document });
-void router.render();`;
+const router = createRouter({
+  routes,
+  hydratableRoutes,
+  errorPage,
+  onError: (error) => console.error("[wizz] Route failed:", error),
+  target,
+  window,
+  document
+});
+void router.render();   // never rejects (1.31.0+)`;
+
+  const errorPageSource = `<script>
+  export let status = 404;
+  export let message = "Page not found";
+<\/script>
+
+<wizz:head>
+  <title>{status} — My site</title>
+  <meta name="robots" content="noindex">
+</wizz:head>
+
+<main class="error">
+  <h1>{message}</h1>
+  {#if status === 404}
+    <p>There is no page at this address.</p>
+    <a href="/">Back to the home page</a>
+  {:else}
+    <p>Something went wrong on our side. Try again in a moment.</p>
+  {/if}
+</main>`;
 
   const linkSource = `<nav class="docs-nav">
   <a href="/docs/getting-started">Getting started</a>
@@ -177,10 +221,12 @@ export default async function handler(request) {
 
         <h2 id="router" class="reveal">How the router works</h2>
         <ol>
-          <li><strong>Match</strong> <code>window.location.pathname</code> exactly against the manifest.</li>
+          <li><strong>Honor a delivered error page</strong> (1.31.0+): when the server answered with the <a href="#error-page">error page</a>, its state script carries <code>data-wizz-status</code>, and the router adopts that page for that status before looking at the route table.</li>
+          <li><strong>Match</strong> <code>window.location.pathname</code> exactly against the manifest. An unmatched path mounts the error page with status 404.</li>
           <li><strong>Hydrate on first render</strong>: if the document carries an <code>application/wizz-state</code> script and the route has a hydratable build, adopt the server markup. Otherwise drop it and mount fresh.</li>
           <li><strong>Mount</strong> later renders fresh, destroying the previous page first.</li>
           <li><strong>Guard against races</strong>: each render takes a sequence token, and a render whose import resolves after a newer one started is abandoned.</li>
+          <li><strong>Catch failures</strong> (1.31.0+): a route module that fails to import (a stale chunk after a redeploy) or whose mount throws shows the error page with status 500. The failure goes to <code>onError</code>, which <code>main.js</code> logs as <code>[wizz] Route failed:</code>. <code>render()</code> never rejects, so no failure reaches the console as <code>Uncaught (in promise)</code>.</li>
         </ol>
         <Callout kind="tip" title="Only the current route loads" body="Each page is a separate dynamic import. Visiting /docs/routing never downloads the API reference page's module." />
 
@@ -208,8 +254,35 @@ export default async function handler(request) {
         </div>
         <Callout kind="warn" title="Client checks are UX, not security" body="Anything a .wizz script does runs in the browser. The API handler must refuse unauthorized requests itself; the page redirect only spares users a dead end." />
 
-        <h2 id="not-found" class="reveal">Not found</h2>
-        <p>An unmatched path renders a bare <code>{"<main>Not found</main>"}</code> into <code>#app</code>, and any server markup delivered for it is removed first. Unmatched <code>/api/*</code> paths answer <code>404</code> JSON — never the document shell.</p>
+        <h2 id="error-page" class="reveal">The error page</h2>
+        <p>From 1.31.0, an optional <code>src/Error.wizz</code>, beside <code>App.wizz</code>, is the project's error page. The servers render it with a real <code>404</code> or <code>500</code> status, so search engines never index a broken URL as a page, and the router mounts it in the browser. It receives two props, <code>status</code> and <code>message</code>:</p>
+        <CodeBlock code={errorPageSource} lang="wizz" title="src/Error.wizz" />
+        <ul>
+          <li><strong>Never a route of its own.</strong> It lives outside <code>src/pages/</code>, so <code>src/pages/error.wizz</code> keeps its <code>/error</code> route. The name is matched exactly: <code>Error.wizz</code>, case-sensitive, directly in <code>src/</code>.</li>
+          <li><strong>An ordinary component.</strong> It can use a root <code>{"<Layout>"}</code>, <code>{"<wizz:head>"}</code>, and scoped styles. Branch on <code>status</code> with <code>{"{#if}"}</code>; there are no per-status files.</li>
+          <li><strong>Fixed messages.</strong> <code>message</code> is <code>"Page not found"</code> for 404 and <code>"Something went wrong"</code> for 500. It never carries the error's detail, which can quote secrets or file paths: the detail goes to the server log only, the rule API 500s follow.</li>
+          <li><strong>No recursion.</strong> If the error page itself fails, it is not tried again: a 500 answers the plain text <code>Internal server error</code>, a 404 answers the shell with status 404 so the router can still mount the page, and both failures are logged.</li>
+        </ul>
+        <p>This site has one: try <a href="/no-such-page">/no-such-page</a>.</p>
+
+        <h3 id="error-statuses" class="reveal">Statuses & fallbacks</h3>
+        <p><code>wizz dev</code> and the node adapter host (<code>dist/server.mjs</code>) behave the same way:</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Situation</th><th>Without <code>Error.wizz</code></th><th>With <code>Error.wizz</code></th></tr></thead>
+            <tbody>
+              <tr><td>An extensionless path that matches no page (<code>/no-such-page</code>)</td><td>The shell with 200; the router shows a bare <code>Not found</code></td><td><strong>404</strong> with the error page server-rendered, hydrated by the router</td></tr>
+              <tr><td>A request that fails outright</td><td>500 with the plain text <code>Internal server error</code></td><td><strong>500</strong> with the error page</td></tr>
+              <tr><td>A route module that fails to import, or whose mount throws, in the browser</td><td>A bare <code>Something went wrong</code></td><td>The error page, mounted with status 500</td></tr>
+              <tr><td>A registered page that is not server-renderable, or whose server render throws</td><td>The shell with 200</td><td>Unchanged: the page may still work once it mounts</td></tr>
+              <tr><td>Unmatched <code>/api/**</code> paths and missing assets</td><td>404 JSON and plain-text 404</td><td>Unchanged</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <Callout kind="note" title="A 500 can answer a registered route" body="A rendered error page marks its state script with data-wizz-status, so the router adopts it as the error page for that status even when the path is a real route such as /home. Pages themselves stay unmarked." />
+
+        <h3 id="not-found" class="reveal">Without an error page</h3>
+        <p>Without <code>src/Error.wizz</code>, responses are exactly as before 1.31.0: an unmatched path gets the shell with 200, and the router renders a bare <code>{"<main>Not found</main>"}</code> into <code>#app</code> after removing any server markup delivered for it. A route that fails to load shows a bare <code>Something went wrong</code> instead of leaving a blank page. Unmatched <code>/api/*</code> paths answer <code>404</code> JSON — never the document shell.</p>
       </article>
       <PageNav prevHref="/docs/reactivity" prevLabel="State & Reactivity" nextHref="/docs/server" nextLabel="Server APIs & SSR" />
     </main>

@@ -196,9 +196,9 @@ Serving the client build only.`;
         <p><code>wizz build --adapter node</code> adds <code>dist/server.mjs</code>: a standalone SSR + API host that imports only Node built-ins and the build's own artifacts.</p>
         <CodeBlock code={deployCmd} lang="bash" title="terminal" />
         <ul>
-          <li>Serves traversal-guarded static files from <code>dist/</code> — encoded dots, backslashes, drive letters, NUL bytes, and symlinks pointing outside are all contained.</li>
+          <li>Serves traversal-guarded static files from <code>dist/</code> — encoded dots, backslashes, drive letters, NUL bytes, and symlinks pointing outside are all contained. That includes the copies of your <a href="/docs/cli#public"><code>public/</code></a> files (1.31.0+).</li>
           <li>Server-renders manifest routes, runs <code>/api/**</code> handlers with the same context and return shapes as <code>wizz dev</code>, and answers unmatched API paths with <code>404</code> JSON.</li>
-          <li>Falls back to the document shell for other extensionless paths, and never serves <code>/server/**</code>.</li>
+          <li>Answers an extensionless path that matches no page with <code>404</code> and the server-rendered <a href="/docs/routing#error-page">error page</a>, and a request that fails outright with <code>500</code> and the error page (1.31.0+). Without <code>src/Error.wizz</code> it falls back to the document shell for unmatched paths, as before. It never serves <code>/server/**</code>.</li>
         </ul>
         <p>With <code>--json</code>, the build envelope records the adapter:</p>
         <CodeBlock code={jsonEnvelope} lang="json" title="wizz build --adapter node --json" />

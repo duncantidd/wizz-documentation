@@ -27,8 +27,10 @@ Before writing, refactoring, or reviewing frontend styling or architecture, you 
   ├── .mcp.json                    # Wizz MCP server config (compiler & project tools via WSL)
   ├── scripts/sitemap.mjs          # Docker build step: dist/sitemap.xml from dist/runtime/routes.js and SITE_URL (default https://www.wizzjs.com)
   ├── .skills/                     # Authoritative skill guides (Wizz, CSS, JS, Design Systems, Testing)
+  ├── public/                      # Static files copied byte for byte to the dist/ root (favicon.svg → /favicon.svg; 1.31.0+)
   ├── src/
   │   ├── App.wizz                 # Root landing page (served at /)
+  │   ├── Error.wizz               # Error page for 404/500 answers (props status, message; 1.31.0+, never a route)
   │   ├── pages/                   # File-system routed documentation pages (e.g. Home.wizz -> /home)
   │   ├── components/              # Reusable .wizz UI components (e.g. Card.wizz, Counter.wizz)
   │   └── server/
@@ -54,7 +56,9 @@ Before writing, refactoring, or reviewing frontend styling or architecture, you 
 - **Production Build & Verification**:
   - `wizz build` — Emits compiled component modules, runtime, and extracted styles to `dist/`.
   - `wizz build --adapter node` — Emits a standalone Node SSR + API server at `dist/server.mjs` (run via `node dist/server.mjs`).
-  - `wizz build --compact` (1.25.0+) — Strips comments and whitespace from every emitted artifact and writes no source maps. Use it for deployment builds; use a normal build to debug.
+  - `wizz build --compact` (1.25.0+) — Strips comments and whitespace from every emitted artifact and writes no source maps. Use it for deployment builds; use a normal build to debug. From 1.31.0 it also drops the `[wizz]` development console warnings and `data-wizz-loc` attributes.
+  - Static files (1.31.0+): put favicons, images, and other assets in `public/`; never put a path there that the build writes or reserves (`index.html`, `App.css`, `wizz.css`, `runtime/`, `components/`, `pages/`, `api/`, `server/`, a page route such as `docs`), which fails the build. Dotfiles are never shipped.
+  - Error page (1.31.0+): `src/Error.wizz` renders unknown paths with a real 404 and server failures with a 500. Its `message` prop is fixed text; never show error details in it.
   - `wizz build --json` — Emits machine-parsable `wizz-build-diagnostics@1` JSON (`WIZZ-P###` parser, `WIZZ-G###` generator, `WIZZ-A###` analyzer diagnostics). Always verify builds cleanly after creating or editing `.wizz` files.
 
 ### 2. Non-Negotiable `.wizz` Compiler Contracts

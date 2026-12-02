@@ -21,11 +21,11 @@
   const installCmd = `curl -fsSL https://raw.githubusercontent.com/duncantidd/wizz.js/main/scripts/install-cli.sh | bash`;
 
   const inspectCmd = `# Fetch the installer from a release tag, read it, then run it
-curl -fsSLO https://raw.githubusercontent.com/duncantidd/wizz.js/v1.30.0/scripts/install-cli.sh
+curl -fsSLO https://raw.githubusercontent.com/duncantidd/wizz.js/v1.31.0/scripts/install-cli.sh
 less install-cli.sh
 bash install-cli.sh`;
 
-  const manualCmd = `version=1.30.0
+  const manualCmd = `version=1.31.0
 base=https://github.com/duncantidd/wizz.js/releases/download/v$version
 
 # 1. Download the tarball and the checksum file from the same release
@@ -35,20 +35,20 @@ curl -fsSLO "$base/SHA256SUMS-$version.txt"
 # 2. Check the tarball against the published sha256
 sha256sum -c --ignore-missing "SHA256SUMS-$version.txt"          # Linux
 shasum -a 256 -c --ignore-missing "SHA256SUMS-$version.txt"      # macOS
-# wizz-1.30.0.tgz: OK
+# wizz-1.31.0.tgz: OK
 
 # 3. Install the file you verified, using the install-cli.sh you read above
 bash install-cli.sh "./wizz-$version.tgz"`;
 
   const digestCmd = `# GitHub records its own sha256 for every release asset
-curl -fsSL https://api.github.com/repos/duncantidd/wizz.js/releases/tags/v1.30.0 \\
+curl -fsSL https://api.github.com/repos/duncantidd/wizz.js/releases/tags/v1.31.0 \\
   | grep -E '"(name|digest)"'`;
 
   const pathCmd =`# Bash / Zsh — add to your shell profile, then open a new shell
 export PATH="$HOME/.local/bin:$PATH"
 
 wizz --version
-# wizz 1.30.0 (compiler 1.30.0, syntax 1.10.0, output 1.17.0)`;
+# wizz 1.31.0 (compiler 1.31.0, syntax 1.10.0, output 1.18.0)`;
 
   const scaffoldCmd = `wizz init my-app
 cd my-app
@@ -58,13 +58,18 @@ wizz dev`;
 ├── index.html               # Document shell: <div id="app"> + /runtime/main.js
 ├── App.css                  # Global tokens, reset, and layout
 ├── README.md
+├── public/
+│   └── favicon.svg          # Static file, copied as is → /favicon.svg
 └── src/
     ├── App.wizz             # Landing page → /
+    ├── Error.wizz           # Error page for unknown paths (404) and failures (500)
     ├── pages/
     │   └── Home.wizz        # Routed page → /home
     ├── components/
     │   ├── Counter.wizz     # Imported component with persisted state
-    │   └── Card.wizz
+    │   ├── Card.wizz
+    │   ├── Layout.wizz      # Home's root component
+    │   └── TodoItem.wizz    # Row component
     └── server/
         └── api/
             └── health.js    # Server handler → /api/health`;
@@ -74,6 +79,7 @@ wizz dev`;
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/App.css">
 </head>
 <body>
@@ -162,7 +168,7 @@ PORT=3000 node dist/server.mjs`;
         <Callout kind="warn" title="What a checksum does and doesn't prove" body="A matching sha256 means your file is byte-for-byte what the release published, with nothing corrupted, truncated, or swapped in transit. It doesn't prove who published it: the checksum file and the tarball live in the same GitHub release, so anyone able to replace one could replace both. Releases aren't signed yet, so your trust ultimately rests on the duncantidd/wizz.js repository and GitHub." />
 
         <h2 id="scaffold" class="reveal">Scaffold a project</h2>
-        <p>From 1.24.0, <code>wizz init</code> first asks <code>Bootstrap with sample code? [Y/n]</code>. Press Enter for the showcase starter: a design-token stylesheet, a landing page with a reactive document head, a counter whose value persists across reloads and tabs, a server-rendered <code>/home</code> page whose root is a <code>Layout</code> component listing todos through <code>TodoItem</code> row components (1.30.0+), and a sample API route. Answer <code>n</code> for a bare project: just the document shell, a placeholder <code>src/App.wizz</code>, and a README. Both run correctly with no manual editing.</p>
+        <p>From 1.24.0, <code>wizz init</code> first asks <code>Bootstrap with sample code? [Y/n]</code>. Press Enter for the showcase starter: a design-token stylesheet, a landing page with a reactive document head, a counter whose value persists across reloads and tabs, a server-rendered <code>/home</code> page whose root is a <code>Layout</code> component listing todos through <code>TodoItem</code> row components (1.30.0+), an error page for unknown paths and a favicon in <code>public/</code> (1.31.0+), and a sample API route. Answer <code>n</code> for a bare project: just the document shell, a placeholder <code>src/App.wizz</code>, and a README. Both run correctly with no manual editing.</p>
         <CodeBlock code={scaffoldCmd} lang="bash" title="terminal" />
         <p>To skip the question, pass <code>--bare</code> or <code>--sample</code>. Scripts and CI never see it: without a terminal, init writes the sample project. See <a href="/docs/cli#init">wizz init</a> for the details.</p>
         <Callout kind="note" title="Safe by default" body="wizz init refuses to write into a non-empty directory unless you pass --force, and even then it never overwrites an existing file." />
@@ -171,7 +177,7 @@ PORT=3000 node dist/server.mjs`;
         <p>A Wizz project contains <strong>only source files</strong>. The compiler, runtime, and CLI live in the managed install, so there is no framework code to vendor or keep in sync.</p>
         <CodeBlock code={treeText} lang="text" title="my-app" />
         <div class="grid-2">
-          <div class="mini-card"><h3>You edit</h3><p><code>index.html</code>, <code>App.css</code>, <code>src/**/*.wizz</code>, and <code>src/server/api/*.js</code>.</p></div>
+          <div class="mini-card"><h3>You edit</h3><p><code>index.html</code>, <code>App.css</code>, <code>public/**</code> (1.31.0+), <code>src/**/*.wizz</code>, and <code>src/server/api/*.js</code>.</p></div>
           <div class="mini-card"><h3>Wizz generates</h3><p><code>dist/</code> — compiled modules, a copy of the runtime, the route manifest, and extracted <code>wizz.css</code>. Treat it as disposable.</p></div>
         </div>
         <p>The document shell only owns the mount point and the runtime entry. The router finds <code>#app</code>, loads the module for the current path, and mounts — or hydrates — it.</p>

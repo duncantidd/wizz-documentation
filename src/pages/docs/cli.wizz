@@ -12,6 +12,7 @@
     { id: "init", label: "wizz init" },
     { id: "dev", label: "wizz dev" },
     { id: "build", label: "wizz build" },
+    { id: "public", label: "Static files (public/)", depth: 3 },
     { id: "json", label: "--json diagnostics", depth: 3 },
     { id: "adapter", label: "--adapter node", depth: 3 },
     { id: "compact", label: "--compact", depth: 3 },
@@ -129,7 +130,19 @@ wizz mcp --root /path/to/project --allow-write   # enable compile-gated writes`;
 # without the CLI
 code --install-extension wizz-vscode-<version>.vsix`;
   const versionCmd = `wizz --version
-# wizz 1.30.0 (compiler 1.30.0, syntax 1.10.0, output 1.17.0)`;
+# wizz 1.31.0 (compiler 1.31.0, syntax 1.10.0, output 1.18.0)`;
+
+  const publicTree = `my-app/
+├── index.html
+├── public/
+│   ├── favicon.svg        ->  /favicon.svg
+│   ├── robots.txt         ->  /robots.txt
+│   ├── .env               (never copied: dotfiles are skipped)
+│   └── images/
+│       └── logo.png       ->  /images/logo.png
+└── src/`;
+
+  const publicRefusal = `Public file /srv/my-app/public/App.js collides with /srv/my-app/dist/App.js: it collides with a module or route the build owns.`;
 </script>
 
 <wizz:head>
@@ -174,8 +187,8 @@ code --install-extension wizz-vscode-<version>.vsix`;
         <h2 id="init" class="reveal">wizz init</h2>
         <p>From 1.24.0, before writing anything, <code>wizz init</code> asks <code>Bootstrap with sample code? [Y/n]</code>. Either answer gives a project that runs with no manual edits:</p>
         <ul>
-          <li><strong>Sample</strong> (Enter, <code>y</code>, or <code>yes</code>): the showcase starter. You get <code>index.html</code>, a global <code>App.css</code>, a landing page with a reactive head, a persisted counter, an animated terminal card, a server-rendered <code>/home</code> page (from 1.30.0 its root is a <code>Layout</code> component, with todos rendered by <code>TodoItem</code> row components), a sample <code>/api/health</code> handler, and a README.</li>
-          <li><strong>Bare</strong> (<code>n</code> or <code>no</code>): only <code>index.html</code> (no stylesheet link), a placeholder <code>src/App.wizz</code> at <code>/</code>, and a README describing that layout. There is no <code>App.css</code>, no components, no pages, and no API handler. It builds and serves with no warnings.</li>
+          <li><strong>Sample</strong> (Enter, <code>y</code>, or <code>yes</code>): the showcase starter. You get <code>index.html</code>, a global <code>App.css</code>, a landing page with a reactive head, a persisted counter, an animated terminal card, a server-rendered <code>/home</code> page (from 1.30.0 its root is a <code>Layout</code> component, with todos rendered by <code>TodoItem</code> row components), an <a href="/docs/routing#error-page">error page</a> in <code>src/Error.wizz</code> (1.31.0+), a <code>public/favicon.svg</code> linked from the shell (1.31.0+), a sample <code>/api/health</code> handler, and a README.</li>
+          <li><strong>Bare</strong> (<code>n</code> or <code>no</code>): only <code>index.html</code> (no stylesheet link; from 1.31.0 it links the favicon), <code>public/favicon.svg</code> (1.31.0+), a placeholder <code>src/App.wizz</code> at <code>/</code>, and a README describing that layout. There is no <code>App.css</code>, no components, no pages, and no API handler. It builds and serves with no warnings.</li>
         </ul>
         <CodeBlock code={initPrompt} lang="text" title="terminal" />
         <p>Answers are case-insensitive, and anything else asks again. Ctrl+C or end of input stops init with no files written. <code>--sample</code> and <code>--bare</code> answer the question up front; use one or the other, not both. The question is never asked when stdin is not a terminal (CI, pipes, agents) or when <code>--json</code> is passed: init then writes the sample project, exactly as before the question existed.</p>
@@ -186,14 +199,27 @@ code --install-extension wizz-vscode-<version>.vsix`;
         <CodeBlock code={devCmd} lang="bash" title="terminal" />
         <ul>
           <li>Requires an <code>index.html</code> shell, checked before the server opens.</li>
+          <li>Serves <a href="#public"><code>public/</code></a> straight from source (1.31.0+), so an edited or new static file shows on the next request without a rebuild.</li>
+          <li>Answers an unmatched page with <code>404</code> and the <a href="/docs/routing#error-page">error page</a> when the project has one (1.31.0+).</li>
           <li>Watches with native file events and a 250 ms polling fallback (reliable on WSL's <code>/mnt/c</code>).</li>
           <li>Binds to <strong>127.0.0.1</strong> by default — it has no auth or TLS and executes handlers with your secrets.</li>
           <li>Compile errors are reported while the server keeps running; a busy port exits with a message naming <code>--port</code>.</li>
         </ul>
 
         <h2 id="build" class="reveal">wizz build</h2>
-        <p>Compiles every <code>.wizz</code> file (continuing past failures so you see them all), writes the route and API manifests, copies the runtime, the shell, <code>App.css</code>, and <code>src/server/</code>, extracts scoped CSS into <code>dist/wizz.css</code>, and writes <code>dist/package.json</code> as <code>{'{"type":"module"}'}</code>. Exits non-zero if any component fails. Warnings (1.23.0+, such as <code>WIZZ-G026</code> for an assignment the update scheduler cannot see) print as <code>Warning WIZZ-G026: …</code> after the file's <code>Compiled</code> line and never fail the build; <code>wizz dev</code> prints them on every rebuild.</p>
+        <p>Compiles every <code>.wizz</code> file (continuing past failures so you see them all), writes the route and API manifests, copies the runtime, the shell, <code>App.css</code>, <code>public/</code> (1.31.0+), and <code>src/server/</code>, extracts scoped CSS into <code>dist/wizz.css</code>, and writes <code>dist/package.json</code> as <code>{'{"type":"module"}'}</code>. Exits non-zero if any component fails. Warnings (1.23.0+, such as <code>WIZZ-G026</code> for an assignment the update scheduler cannot see) print as <code>Warning WIZZ-G026: …</code> after the file's <code>Compiled</code> line and never fail the build; <code>wizz dev</code> prints them on every rebuild.</p>
         <CodeBlock code={buildCmd} lang="bash" title="terminal" />
+
+        <h3 id="public" class="reveal">Static files (public/)</h3>
+        <p>From 1.31.0, files in a <code>public/</code> directory beside <code>index.html</code> are copied into the <code>dist/</code> root byte for byte, nested paths included: <code>public/favicon.svg</code> is served at <code>/favicon.svg</code>. Put a favicon, <code>robots.txt</code>, images, and fonts there. <code>--compact</code> copies them unchanged, because they are your assets, not build output.</p>
+        <CodeBlock code={publicTree} lang="text" title="public/ → dist/" />
+        <ul>
+          <li><strong>Refused paths fail the build.</strong> A public path the build writes or reserves is refused, as a file or a directory, compared case-insensitively. That covers <code>index.html</code>, <code>App.css</code>, <code>wizz.css</code>, <code>package.json</code>, and <code>server.mjs</code> at the root; <code>runtime</code>, <code>components</code>, <code>pages</code>, <code>api</code>, <code>_wizz</code>, and <code>server</code> (<code>/server/**</code> is never served); every compiled module and source map, and the directories modules are written into; and every page route (<code>public/home</code> against <code>/home</code>). The error names both paths, and no public file is copied. With <code>--json</code>, each refusal is an error record.</li>
+          <li><strong>Never shipped:</strong> dotfiles and dot-directories (<code>.env</code>, <code>.DS_Store</code>, <code>.well-known/</code>), and symlinks that resolve outside <code>public/</code> or to a dot entry inside it. Skipped symlinks are reported with a note.</li>
+          <li><strong>Overlaps are refused.</strong> An output directory that is, contains, or sits inside <code>public/</code> (<code>wizz build src public</code>) fails the build.</li>
+          <li>A project without an <code>index.html</code> shell copies no public files. Deleting a public file does not remove its old copy from <code>dist/</code>; delete <code>dist/</code> to drop it.</li>
+        </ul>
+        <CodeBlock code={publicRefusal} lang="text" title="build output" />
 
         <h3 id="json" class="reveal">--json diagnostics</h3>
         <p><code>--json</code> (any position) prints a versioned envelope to stdout instead of prose. Fields may be added within format version 1; existing fields keep their meaning.</p>
@@ -212,7 +238,8 @@ code --install-extension wizz-vscode-<version>.vsix`;
         <ul>
           <li><strong>Same behavior, smaller files.</strong> The compactor is hand-rolled (no dependency) and conservative: nothing is renamed or rewritten. Strings, template literals, regex literals, and the line breaks that automatic semicolon insertion depends on survive unchanged. In CSS, strings, <code>url(...)</code>, escapes, and descendant combinators are kept. In <code>index.html</code>, tags and the contents of <code>{"<pre>"}</code>, <code>{"<textarea>"}</code>, <code>{"<title>"}</code>, <code>{"<script>"}</code> (including the <code>application/wizz-state</code> payload), and <code>{"<style>"}</code> are copied byte for byte.</li>
           <li><strong>No source maps.</strong> A compact build writes no <code>.map</code> files and no <code>sourceMappingURL</code> comments, and removes maps an earlier normal build left in <code>dist/</code>. Compaction would make the maps point at the wrong places, and a public map hands out your source. Rebuild without <code>--compact</code> to debug.</li>
-          <li><strong>API handlers are copied as written.</strong> <code>dist/server/**</code> is your code, not build output, so it is never compacted.</li>
+          <li><strong>A quiet browser console</strong> (1.31.0+). Generated modules carry none of the <code>[wizz]</code> development warnings (duplicate <code>{"<title>"}</code> and hydration mismatch), and head tags carry no <code>data-wizz-loc</code> source locations, which only those warnings read and which named the build machine's paths. What the warnings report still happens: the latest title wins, and a mismatch falls back to a client mount. A normal build and <code>wizz dev</code> keep every warning. The runtime's <code>[wizz] Route failed:</code> report stays, because it is a real failure, and so does server-side logging.</li>
+          <li><strong>API handlers and public files are copied as written.</strong> <code>dist/server/**</code> and the <a href="#public"><code>public/</code></a> copies are your files, not build output, so they are never compacted.</li>
           <li><strong>Located failures.</strong> If a <code>{"<script>"}</code> or <code>{"<wizz:style>"}</code> block, <code>App.css</code>, or <code>index.html</code> has an unterminated string or comment, the build fails with the file, line, and column instead of writing broken output. A normal build does not check this.</li>
           <li><strong>JSON.</strong> With <code>--json</code>, the envelope gains <code>"compact": true</code>; it is absent from normal builds.</li>
         </ul>
