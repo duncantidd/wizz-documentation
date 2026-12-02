@@ -35,6 +35,26 @@
         if (location.pathname === pagePath) event.stopImmediatePropagation();
       });
     })();
+
+    // App.css opts every navigation into a cross-document view transition.
+    // When the browser skips one (a Back/Forward restore from the bfcache,
+    // a page that was not opted in when it was revealed, rapid clicks), the
+    // ViewTransition's promises reject with InvalidStateError and, with
+    // nothing listening, surface as "Uncaught (in promise)". Skipping is
+    // harmless (the page simply appears without the morph), so mark those
+    // promises handled. Registered here so it runs before the first reveal.
+    (function () {
+      function settle(event) {
+        var transition = event.viewTransition;
+        if (!transition) return;
+        var noop = function () {};
+        transition.ready.catch(noop);
+        transition.finished.catch(noop);
+        transition.updateCallbackDone.catch(noop);
+      }
+      window.addEventListener("pagereveal", settle);
+      window.addEventListener("pageswap", settle);
+    })();
   </script>
   <!-- Import the stylesheet App.css -->
   <link rel="stylesheet" href="/App.css">
